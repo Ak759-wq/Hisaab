@@ -1,0 +1,442 @@
+import test from "node:test";
+delete process.env.VERCEL;
+globalThis.fetch = () => {
+  throw Error("No network in unit tests");
+};
+import assert from "node:assert/strict";
+import {
+  speechDraft,
+  attendance,
+  narration,
+  joinAudio,
+} from "./backend/validation.mjs";
+import api from "./api/[action].mjs";
+import { demo, total } from "./src/ledger.ts";
+
+test("base64 fragments reassemble before validation", () => {
+  const encoded = Buffer.from([0, 1, 2, 3, 4]).toString("base64");
+  assert.equal(joinAudio([encoded]), encoded);
+  assert.equal(joinAudio([encoded.slice(0, 3), encoded.slice(3)]), encoded);
+  assert.throws(() => joinAudio([]));
+  assert.throws(() => joinAudio(["invalid!"]));
+});
+
+test("missing dates, years, amounts and rates stay blank", () => {
+  const entry = {
+    rows: [{ date: "2025-12-05", kind: "half", amount: "750" }],
+    half: "375",
+    full: "750",
+  };
+  for (const text of [
+    "I worked 5 days in December 2025",
+    "I worked on 5 December",
+    "I worked five days",
+  ]) {
+    const draft = speechDraft(entry, text, "work");
+    assert.equal(draft.rows[0].date, null);
+    assert.equal(draft.rows[0].amount, null);
+    assert.equal(draft.half, null);
+    assert.equal(draft.full, null);
+  }
+  assert.equal(
+    speechDraft(entry, "I received 200 rupees", "payments").rows[0].amount,
+    null,
+  );
+});
+test("English and Hindi numeric evidence can ground candidates", () => {
+  const rows = [1, 2, 3].map((day) => ({
+    date: "2025-12-0" + day,
+    kind: "full",
+  }));
+  for (const text of [
+    "I worked on 1, 2 and 3 December 2025 at ₹700 per day",
+    "१, २ और ३ दिसंबर २०२५ को काम किया। ७०० रुपये",
+  ]) {
+    const data = speechDraft({ rows, full: "700", half: "350" }, text, "work");
+    assert.equal(data.full, "700");
+    assert.equal(data.half, null);
+    assert.deepEqual(
+      data.rows.map((r) => r.date),
+      rows.map((r) => r.date),
+    );
+    assert.equal(data.transcript, text);
+  }
+});
+test("attendance rejects empty sheets and leaves unknown dates or status for review", () => {
+  assert.throws(() => attendance({ rows: [] }));
+  const { rows } = attendance({
+    rows: [
+      { kind: "payment", date: "2025-02-30", amount: "2000" },
+      { date: "2025-12-04", kind: "absent" },
+    ],
+  });
+  assert.deepEqual(rows, [
+    { date: null, kind: null },
+    { date: "2025-12-04", kind: "absent" },
+  ]);
+});
+test("spoken summary uses ledger totals, exact paise, missing rates and demo disclosure", () => {
+  const { earned, paid } = total(demo());
+  const args = {
+    earned,
+    paid,
+    excluded: 0,
+    issues: 1,
+    language_code: "en-IN",
+    demo: true,
+  };
+  const text = narration(args);
+  for (const phrase of [
+    "Fictional demo",
+    "3850 rupees",
+    "2000 rupees",
+    "1850 rupees",
+    "check: 1",
+  ])
+    assert.ok(text.includes(phrase));
+  assert.match(narration({ ...args, language_code: "hi-IN" }), /1850 रुपये/);
+  assert.match(
+    narration({ ...args, paid: earned + 101, excluded: 1 }),
+    /partial balance is minus 1 rupee 1 paisa/,
+  );
+  assert.throws(() => narration({ ...args, text: "arbitrary text" }));
+});
+const request = (path, body) =>
+  api.fetch(
+    new Request("http://localhost/api/" + path, {
+      method: "POST",
+      headers: { "X-Hisaab": "1" },
+      body,
+    }),
+  );
+test("no credentials means explicit failures and no data", async () => {
+  delete process.env.SARVAM_API_KEY;
+  const status = await api.fetch(new Request("http://localhost/api/status"));
+  assert.deepEqual(await status.json(), {
+    protection: "instance",
+    voice: false,
+    tts: false,
+    document: false,
+  });
+  for (const name of ["voice", "document", "tts"]) {
+    const r = await request(name, "");
+    assert.equal(r.status, 503);
+    assert.deepEqual(await r.json(), { error: "unconfigured" });
+  }
+});
+test("Vercel handler rejects invalid multipart, oversized uploads and freeform TTS before provider access", async () => {
+  process.env.SARVAM_API_KEY = "local-validation-only";
+  process.env.SARVAM_DOCUMENT_AI = "true";
+  process.env.SARVAM_TTS_MODEL = "local-validation-only";
+  const f = new FormData();
+  f.set("context", "second");
+  f.set("language", "en-IN");
+  assert.equal((await request("document", f)).status, 400);
+  f.set("file", new Blob(["invalid"], { type: "text/plain" }), "input.txt");
+  assert.equal((await request("document", f)).status, 415);
+  f.set(
+    "file",
+    new Blob([new Uint8Array(4000001)], { type: "image/jpeg" }),
+    "input.jpg",
+  );
+  assert.equal((await request("document", f)).status, 413);
+  f.set("file", new Blob(["invalid"], { type: "image/jpeg" }), "input.jpg");
+  assert.equal((await request("voice", f)).status, 415);
+  assert.equal(
+    (
+      await request(
+        "tts",
+        JSON.stringify({ text: "hi", language_code: "en-IN" }),
+      )
+    ).status,
+    400,
+  );
+});
+
+let clock = 0;
+function offline(t) {
+  clock += 3600001;
+  t.mock.method(Date, "now", () => clock);
+  const calls = [];
+  process.env.SARVAM_API_KEY = "unit-test-only";
+  process.env.SARVAM_DOCUMENT_AI = "true";
+  process.env.SARVAM_TTS_MODEL = "unit-test-only";
+  process.env.VERCEL = "1";
+  const fixtures = {};
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    const path = new URL(url).pathname;
+    calls.push({ path, options });
+    const item = fixtures[path];
+    if (item === undefined) throw new Error("Unexpected request");
+    if (item instanceof Response) return item;
+    return Response.json(item);
+  });
+  return { fixtures, calls };
+}
+function upload(type, bytes) {
+  const f = new FormData();
+  f.append("file", new Blob([bytes], { type }), "fictional");
+  f.append("language", "en-IN");
+  f.append("context", type.startsWith("audio") ? "work" : "second");
+  return f;
+}
+const audio = () =>
+  upload("audio/webm", Buffer.from("1a45dfa300000001", "hex"));
+const summaryBody = JSON.stringify({
+  earned: 385000,
+  paid: 200000,
+  issues: 1,
+  excluded: 0,
+  demo: false,
+  language_code: "en-IN",
+});
+
+test("mock voice chain produces editable candidates without a guessed rate", async (t) => {
+  const { fixtures, calls } = offline(t);
+  const transcript = "I worked on 4 December 2025 for 700 rupees.";
+  fixtures["/speech-to-text"] = { transcript };
+  fixtures["/v2/chat/completions"] = {
+    choices: [
+      {
+        message: {
+          content: JSON.stringify({
+            full: "700",
+            half: "350",
+            rows: [{ date: "2025-12-04", kind: "full" }],
+          }),
+        },
+      },
+    ],
+  };
+  const result = await request("voice", audio());
+  assert.equal(result.status, 200);
+  const data = await result.json();
+  assert.equal(data.transcript, transcript);
+  assert.equal(data.full, "700");
+  assert.equal(data.half, null);
+  assert.equal(data.rows[0].date, "2025-12-04");
+  assert.deepEqual(
+    calls.map((c) => c.path),
+    ["/speech-to-text", "/v2/chat/completions"],
+  );
+  assert.equal(calls[0].options.body.get("model"), "saaras:v4");
+  assert.equal(JSON.parse(calls[1].options.body).model, "sarvam-105b");
+});
+test("mock one-page document submits once and polls before reading the result", async (t) => {
+  const { PDFDocument } = await import("pdf-lib");
+  const pdf = await PDFDocument.create();
+  pdf.addPage();
+  const { fixtures, calls } = offline(t);
+  const root = "/doc-ai/v1/job/";
+  fixtures[root + "extract"] = { job_id: "sample" };
+  fixtures[root + "sample/status"] = { status: "completed" };
+  fixtures[root + "sample/results"] = {
+    result: { rows: [{ date: "2025-12-04", kind: "absent" }] },
+  };
+  const data = await (
+    await request("document", upload("application/pdf", await pdf.save()))
+  ).json();
+  assert.equal(data.rows[0].kind, "absent");
+  assert.deepEqual(
+    calls.map((c) => c.path),
+    [root + "extract", root + "sample/status", root + "sample/results"],
+  );
+  pdf.addPage();
+  assert.equal(
+    (await request("document", upload("application/pdf", await pdf.save())))
+      .status,
+    400,
+  );
+  assert.equal(calls.length, 3);
+});
+test("mock TTS receives confirmed calculation only and rejects demo requests", async (t) => {
+  const { fixtures, calls } = offline(t);
+  fixtures["/text-to-speech"] = { audios: ["UklGRg=="] };
+  const result = await (await request("tts", summaryBody)).json();
+  assert.match(result.text, /1850 rupees/);
+  assert.equal(result.audio, "UklGRg==");
+  assert.equal(
+    (await request("tts", summaryBody.replace("false", "true"))).status,
+    400,
+  );
+  assert.deepEqual(
+    calls.map((c) => c.path),
+    ["/text-to-speech"],
+  );
+});
+test("instance limits rapid repeats and a fourth attempt, then resets", async (t) => {
+  const { calls, fixtures } = offline(t);
+  fixtures["/speech-to-text"] = new Response(null, { status: 401 });
+  const attempt = async () => (await request("voice", audio())).status;
+  assert.equal(await attempt(), 502);
+  assert.equal(await attempt(), 429);
+  for (const expected of [502, 502, 429]) {
+    clock += 10001;
+    assert.equal(await attempt(), expected);
+  }
+  assert.equal(calls.length, 3);
+  clock += 3600001;
+  assert.equal(await attempt(), 502);
+  assert.ok(
+    calls.every(
+      (c) => c.path === "/speech-to-text" && c.options.redirect === "error",
+    ),
+  );
+});
+test("no second provider call after transcription rate limit", async (t) => {
+  const { fixtures, calls } = offline(t);
+  fixtures["/speech-to-text"] = new Response(null, { status: 429 });
+  assert.equal((await request("voice", audio())).status, 429);
+  assert.deepEqual(
+    calls.map((c) => c.path),
+    ["/speech-to-text"],
+  );
+});
+
+test("mocked intake keeps supported amounts and totals without inventing dates", async (t) => {
+  const { fixtures, calls } = offline(t);
+  fixtures["/speech-to-text"] = {
+    transcript:
+      "I worked five days at 700 rupees a day and received 2,000 rupees.",
+  };
+  fixtures["/v2/chat/completions"] = {
+    choices: [
+      {
+        message: {
+          content: JSON.stringify({
+            fullDays: 5,
+            halfDays: 3,
+            full: "700",
+            half: "350",
+            received: "2000",
+            rows: [{ date: "2025-12-04", kind: "full" }],
+          }),
+        },
+      },
+    ],
+  };
+  const f = audio();
+  f.set("context", "intake");
+  const result = await (await request("voice", f)).json();
+  assert.equal(result.fullDays, 5);
+  assert.equal(result.halfDays, null);
+  assert.equal(result.full, "700");
+  assert.equal(result.half, null);
+  assert.equal(result.received, "2000");
+  assert.deepEqual(result.rows, []);
+  assert.equal(calls.length, 2);
+  const hindi = speechDraft(
+    { fullDays: 5, full: "700", received: "2000" },
+    "पाँच दिन ७०० रुपये रोज़, २००० रुपये मिले",
+    "intake",
+  );
+  assert.equal(hindi.fullDays, 5);
+  assert.equal(hindi.received, "2000");
+});
+
+test("production with only the Sarvam key reports voice configured but sends nothing", async (t) => {
+  const { calls } = offline(t);
+  for (const key of [
+    "SARVAM_DOCUMENT_AI",
+    "SARVAM_TTS_MODEL",
+    "SARVAM_TTS_SPEAKER",
+  ])
+    delete process.env[key];
+
+  const status = await api.fetch(new Request("http://localhost/api/status"));
+  assert.equal(status.status, 200);
+  assert.deepEqual(await status.json(), {
+    voice: true,
+    document: false,
+    tts: false,
+    protection: "instance",
+  });
+  assert.deepEqual(calls, []);
+});
+test("Hindi intake retains explicit single amounts even when candidates are omitted or numeric", () => {
+  const heard =
+    "मैंने 5 दिन काम किया। मेरी दिहाड़ी 700 रुपये थी। मुझे 2000 रुपये एडमास मिले।";
+  for (const fields of [
+    { full: null, received: null },
+    { full: 700, received: 2000 },
+  ]) {
+    const d = speechDraft({ fullDays: 5, ...fields }, heard, "intake");
+    assert.deepEqual([d.fullDays, d.full, d.received], [5, "700", "2000"]);
+  }
+  const ambiguous = speechDraft(
+    {},
+    heard + " मुझे 300 रुपये मिले। मेरी दिहाड़ी 800 रुपये थी।",
+    "intake",
+  );
+  assert.equal(ambiguous.received, null);
+  assert.equal(ambiguous.full, null);
+  assert.equal(
+    speechDraft({ full: 900 }, "मेरी दिहाड़ी 700 रुपये थी।", "intake").full,
+    null,
+  );
+  assert.equal(
+    speechDraft({}, "मुझे 2000 रुपये नहीं मिले।", "intake").received,
+    null,
+  );
+});
+test("partial intake recovers spoken Hindi amounts and counts without changing the transcript", () => {
+  for (const [transcript, expected] of [
+    [
+      "मैंने पाँच दिन काम किया। मेरी दिहाड़ी सात सौ रुपये थी। मुझे दो हजार रुपये एडवांस मिले।",
+      [5, "700", "2000"],
+    ],
+    [
+      "मैंने तीन दिन काम किया मेरी दिहाड़ी आठ सौ थी मुझे एक हज़ार पाँच सौ रुपये मिले",
+      [3, "800", "1500"],
+    ],
+    [
+      "मैंने ६ दिन काम किया, मेरी दिहाड़ी ₹ ९०० है और मुझे २,५०० रुपये मिले।",
+      [6, "900", "2500"],
+    ],
+    [
+      "I worked 4 days. My daily rate was ₹800. I received 1,000 rupees.",
+      [4, "800", "1000"],
+    ],
+  ]) {
+    const draft = speechDraft({}, transcript, "intake");
+    assert.deepEqual([draft.fullDays, draft.full, draft.received], expected);
+    assert.equal(draft.transcript, transcript);
+    assert.equal(draft.half, null);
+    assert.deepEqual(draft.rows, []);
+  }
+});
+test("model money formats are normalized, while ambiguous and contradictory fields stay empty", () => {
+  const text = "मैंने ५ दिन काम किया। मेरी दिहाड़ी 700 रुपये थी। मुझे 2,000 रुपये मिले।";
+  let d = speechDraft(
+    { fullDays: "५", full: "₹ ७००", received: "2,000 rupees" },
+    text,
+    "intake",
+  );
+  assert.deepEqual([d.fullDays, d.full, d.received], [5, "700", "2000"]);
+  d = speechDraft({ full: 2000, received: 700 }, text, "intake");
+  assert.deepEqual([d.full, d.received], [null, null]);
+  for (const t of [
+    "मुझे 700 रुपये नहीं मिले।",
+    "मुझे 700 रुपये मिले और मुझे 500 रुपये मिले।",
+    "मुझे 700 रुपये मिलने बाकी हैं।",
+  ]) {
+    assert.equal(speechDraft({ received: 700 }, t, "intake").received, null);
+  }
+  assert.equal(
+    speechDraft({}, "मैंने पाँच दिन काम किया और तीन दिन काम किया।", "intake")
+      .fullDays,
+    null,
+  );
+});
+test("partial English extraction keeps the rate and payment separate", () => {
+  const d = speechDraft(
+    { fullDays: "5" },
+    "I worked five days at 700 rupees a day and received 2,000 rupees.",
+    "intake",
+  );
+  assert.deepEqual([d.fullDays, d.full, d.received], [5, "700", "2000"]);
+  assert.equal(
+    speechDraft({ fullDays: 5 }, "मैंने 5 दिन काम नहीं किया।", "intake").fullDays,
+    null,
+  );
+});

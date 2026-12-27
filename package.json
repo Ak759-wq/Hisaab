@@ -1,0 +1,38 @@
+{
+  "name": "hisaab",
+  "version": "1.0.0",
+  "description": "Bilingual work and wage record prototype",
+  "main": "index.js",
+  "scripts": {
+    "test": "node --test ledger.test.mjs provider.test.mjs",
+    "build": "tsc && vite build",
+    "start": "node --env-file-if-exists=.env server.mjs",
+    "dev": "vite",
+    "test:browser": "node browser.test.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@fontsource-variable/dm-sans": "^6.0.0",
+    "@fontsource-variable/source-serif-4": "^6.0.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "express": "^5.3.0",
+    "lucide-react": "^1.96.0",
+    "pdf-lib": "^1.17.1",
+    "playwright-core": "^1.66.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.3"
+  }
+}

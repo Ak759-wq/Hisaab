@@ -1,0 +1,14 @@
+.env*
+.vercel
+.git
+scratch
+attachments
+generated_images
+shared
+library-files
+.agents
+.aws
+.codex
+*.zip
+node_modules
+dist
