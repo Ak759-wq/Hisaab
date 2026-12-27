@@ -440,3 +440,96 @@ test("partial English extraction keeps the rate and payment separate", () => {
     null,
   );
 });
+
+test("mixed-day intake recovers four explicit fields and never fills a dropped count", async (t) => {
+  const { fixtures, calls } = offline(t);
+  fixtures["/speech-to-text"] = {
+    transcript:
+      "मैंने पूरे दिन और एक आधा दिन काम किया। दिहाड़ी 700 रुपये थी। आधे दिन के 350 रुपये। मुझे 2000 रुपये एडमांस मिले।",
+  };
+  fixtures["/v2/chat/completions"] = {
+    choices: [
+      {
+        message: {
+          content: JSON.stringify({
+            fullDays: 5,
+            full: "700",
+            half: null,
+            received: null,
+          }),
+        },
+      },
+    ],
+  };
+  const input = audio();
+  input.set("context", "intake");
+  input.set("language", "hi-IN");
+  const d = await (await request("voice", input)).json();
+  assert.deepEqual(
+    [d.fullDays, d.halfDays, d.full, d.half, d.received],
+    [null, 1, "700", "350", "2000"],
+  );
+  assert.equal(d.transcript, fixtures["/speech-to-text"].transcript);
+  assert.deepEqual(
+    calls.map((c) => c.path),
+    ["/speech-to-text", "/v2/chat/completions"],
+  );
+});
+test("mixed full and half days work with Hindi number words and English", () => {
+  for (const s of [
+    "मैंने पाँच पूरे दिन और एक आधा दिन काम किया। दिहाड़ी सात सौ रुपये थी। आधे दिन के तीन सौ पचास रुपये। मुझे दो हजार रुपये एडवांस मिले।",
+    "I worked five full days and one half day. My daily rate was 700 rupees. Half-day rate was 350 rupees. I received 2,000 rupees.",
+    "मैंने ५ दिन और १ आधा दिन काम किया। दिहाड़ी ₹७०० थी। आधे दिन के ₹३५०। मुझे २,००० रुपये एडवान्स मिले।",
+  ]) {
+    const d = speechDraft({}, s, "intake");
+    assert.deepEqual(
+      [d.fullDays, d.halfDays, d.full, d.half, d.received],
+      [5, 1, "700", "350", "2000"],
+    );
+  }
+});
+test("never reuse receipts as rates or guess a half rate from a full rate", () => {
+  for (const s of ["मुझे 2000 रुपये मिले।", "I received 2000 rupees."]) {
+    const d = speechDraft(
+      { full: 2000, half: 2000, received: 2000 },
+      s,
+      "intake",
+    );
+    assert.deepEqual([d.full, d.half, d.received], [null, null, "2000"]);
+  }
+  const d = speechDraft(
+    { half: 350, received: 700 },
+    "मैंने पाँच पूरे दिन और एक आधा दिन काम किया। दिहाड़ी 700 रुपये थी।",
+    "intake",
+  );
+  assert.deepEqual([d.full, d.half, d.received], ["700", null, null]);
+  assert.equal(
+    speechDraft({}, "I received 700 rupees 5 days ago.", "intake").fullDays,
+    null,
+  );
+  assert.equal(
+    speechDraft({}, "I worked one half day and two half days.", "intake")
+      .halfDays,
+    null,
+  );
+});
+
+test("payment amounts cannot change worksite rates", () => {
+  for (const mode of ["work", "setup", "intake"]) {
+    const result = speechDraft(
+      { full: "2000", half: "2000" },
+      "मुझे 2000 रुपये मिले।",
+      mode,
+    );
+    assert.deepEqual([result.full, result.half], [null, null]);
+  }
+  const model = speechDraft(
+    {},
+    "I worked 5 days at 700 rupees per day and received 2000 rupees.",
+    "intake",
+  );
+  assert.deepEqual(
+    [model.fullDays, model.full, model.received],
+    [5, "700", "2000"],
+  );
+});

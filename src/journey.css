@@ -327,3 +327,29 @@
     grid-column: 1/-1;
   }
 }
+.voice-check {
+  background: #fff6e3;
+  border: 1px solid #e8c37e;
+  border-radius: 14px;
+  padding: 14px 18px;
+  margin: 12px 0;
+  text-align: left;
+  color: #743903;
+}
+.voice-check button {
+  display: block;
+  text-align: left;
+  min-height: 42px;
+  color: #113e9f;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-weight: 600;
+}
+.intake input.missing-voice {
+  border: 2px solid #be7010;
+  background: #fffbef;
+}
+.intake input.missing-voice:focus {
+  outline: 3px solid #215abe;
+  outline-offset: 2px;
+}

@@ -52,6 +52,58 @@ export default function Intake({
   const counts = data.fullDays + "|" + data.halfDays;
   const n = Number(data.fullDays) + Number(data.halfDays);
   const dated = rows.length > 0;
+  const questions: Partial<Record<keyof typeof data, string>> = {};
+  if (transcript && !manual) {
+    const missingFull =
+      !dated &&
+      !data.fullDays &&
+      ((!n && !/आध[ाे] दिन|half[- ]days?/i.test(transcript)) ||
+        /पूरे दिन|पूरा दिन|\bfull[- ]days?\b/i.test(transcript));
+    const missingHalf =
+      !dated &&
+      !data.halfDays &&
+      /आधा दिन|आधे दिन काम|\bhalf[- ]days?\b(?! (?:rate|wage))/i.test(
+        transcript,
+      );
+    if (missingFull)
+      questions.fullDays = t(
+        "How many full days did you work?",
+        "आपने कितने पूरे दिन काम किया?",
+      );
+    if (missingHalf)
+      questions.halfDays = t(
+        "How many half-days did you work?",
+        "आपने कितने आधे दिन काम किया?",
+      );
+    if (
+      !data.full &&
+      (dated ? rows.some((r) => r.kind === "full") : Number(data.fullDays) > 0)
+    )
+      questions.full = t(
+        "What was the agreed full-day rate?",
+        "पूरे दिन की तय मज़दूरी कितनी थी?",
+      );
+    if (
+      !data.half &&
+      (dated ? rows.some((r) => r.kind === "half") : Number(data.halfDays) > 0)
+    )
+      questions.half = t(
+        "What was the agreed half-day rate?",
+        "आधे दिन की तय मज़दूरी कितनी थी?",
+      );
+    if (!data.received)
+      questions.received = t(
+        "How much did you receive, including advances?",
+        "एडवांस सहित कितने रुपये मिले?",
+      );
+  }
+  function focusField(name: string) {
+    const input = document.querySelector<HTMLInputElement>(
+      '.intake input[name="' + name + '"]',
+    );
+    input?.focus({ preventScroll: true });
+    input?.scrollIntoView({ block: "center" });
+  }
   function go(s: Step) {
     warn("");
     move(s);
@@ -94,6 +146,16 @@ export default function Intake({
     go("review");
   }
   function submit() {
+    const gap = questions.fullDays
+      ? "fullDays"
+      : questions.halfDays
+        ? "halfDays"
+        : null;
+    if (gap) {
+      warn(questions[gap]!);
+      focusField(gap);
+      return;
+    }
     if (
       !dated &&
       [data.fullDays, data.halfDays].some((v) => v && !/^\d{1,4}$/.test(v))
@@ -158,6 +220,8 @@ export default function Intake({
       <label>
         {label}
         <input
+          className={questions[k] ? "missing-voice" : undefined}
+          aria-describedby={questions[k] ? "ask-" + k : undefined}
           name={k}
           value={data[k]}
           maxLength={k === "site" ? 100 : k.endsWith("Days") ? 4 : 11}
@@ -273,6 +337,31 @@ export default function Intake({
                   <b>{t("I heard", "मैंने सुना")}</b>
                   <div>{transcript}</div>
                 </aside>
+              )}
+              {Object.keys(questions).length > 0 && (
+                <div className="voice-check">
+                  <strong>
+                    {t("Please check these details", "इन जानकारियों की जाँच करें")}
+                  </strong>
+                  {Object.entries(questions).map(([name, question]) => (
+                    <button
+                      key={name}
+                      id={"ask-" + name}
+                      type="button"
+                      onClick={() => focusField(name)}
+                    >
+                      {question}
+                    </button>
+                  ))}
+                  {(questions.fullDays || questions.halfDays) && (
+                    <p>
+                      {t(
+                        "Enter the missing day count, or 0 if none. You can also add individual dates.",
+                        "छूटे दिनों की संख्या लिखें। ऐसे दिन नहीं थे तो 0 लिखें। आप तारीखें भी जोड़ सकते हैं।",
+                      )}
+                    </p>
+                  )}
+                </div>
               )}
               <p>
                 {manual

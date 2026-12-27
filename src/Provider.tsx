@@ -44,6 +44,7 @@ export default function Provider({
     [busy, set] = useState(""),
     [msg, say] = useState(""),
     [recording, rec] = useState(false),
+    [elapsed, tick] = useState(0),
     [audio, play] = useState(""),
     [script, caption] = useState("");
   const mic = useRef<MediaRecorder | null>(null),
@@ -51,6 +52,15 @@ export default function Provider({
     picker = useRef<HTMLInputElement>(null),
     player = useRef<HTMLAudioElement>(null),
     abort = useRef(new AbortController());
+  useEffect(() => {
+    if (!recording) return;
+    const start = Date.now();
+    const timer = setInterval(
+      () => tick(Math.min(28, Math.floor((Date.now() - start) / 1000))),
+      500,
+    );
+    return () => clearInterval(timer);
+  }, [recording]);
   const mode = summary ? "tts" : scan ? "document" : "voice";
   useEffect(() => {
     const control = abort.current;
@@ -256,6 +266,7 @@ export default function Provider({
           send(new Blob(chunks, { type: mimeType.split(";")[0] }));
       };
       m.start();
+      tick(0);
       rec(true);
       const timer = setTimeout(() => {
         if (m.state === "recording") m.stop();
@@ -338,18 +349,25 @@ export default function Provider({
           <Icon size={19} className={busy ? "motion-safe:animate-spin" : ""} />
           {label}
         </button>
-        <p>
+        <p role="status">
           {recording
-            ? t("Recording…", "रिकॉर्डिंग जारी है…")
-            : caps === undefined
-              ? t("Checking availability…", "उपलब्धता जाँच रहे हैं…")
-              : caps === null
-                ? t("Service unavailable.", "सेवा उपलब्ध नहीं है।")
-                : blocked
-                  ? paused
-                  : caps[mode]
-                    ? info
-                    : missing}
+            ? t("Recording · ", "रिकॉर्डिंग जारी है · ") +
+              elapsed +
+              t(" of 28 seconds", " / 28 सेकंड")
+            : busy && intake
+              ? t(
+                  "Please wait. You’ll review the details before confirming.",
+                  "कृपया रुकें। पुष्टि से पहले आप जानकारी जाँच सकेंगे।",
+                )
+              : caps === undefined
+                ? t("Checking availability…", "उपलब्धता जाँच रहे हैं…")
+                : caps === null
+                  ? t("Service unavailable.", "सेवा उपलब्ध नहीं है।")
+                  : blocked
+                    ? paused
+                    : caps[mode]
+                      ? info
+                      : missing}
         </p>
       </div>
       {scan && (

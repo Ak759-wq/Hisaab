@@ -100,51 +100,26 @@ export function speechDraft(raw, transcript, mode) {
   }
   const pay = mode === "payments";
   const intake = mode === "intake";
-  const counts = source
-    .replace(/\b(one|two|three|four|five|six|seven|eight|nine|ten)\b/g, (w) =>
-      String(
-        "zero one two three four five six seven eight nine ten"
-          .split(" ")
-          .indexOf(w),
-      ),
-    )
-    .replace(/एक|दो|तीन|चार|पाँच|पांच|छह|सात|आठ|नौ|दस/g, (w) =>
-      String(
-        "शून्य एक दो तीन चार पाँच छह सात आठ नौ दस"
-          .split(" ")
-          .indexOf(w === "पांच" ? "पाँच" : w),
-      ),
+  // Keep explicitly received money out of rates in work and setup drafts too.
+  const paymentMention =
+    /मिले|मिला|एड[वम]ा|अग्रिम|भुगतान|\b(?:received|got|paid|advance|payment)\b/u.test(
+      source,
     );
-  const supported = (value, half) =>
-    value &&
-    new RegExp(
-      "(?:^|[^0-9])" +
-        value +
-        (half
-          ? " *(?:half[- ]?days?\\b|आध[ेा] दिन)"
-          : " *(?:(?:full[- ]?)?days?\\b|(?:पूरे |पूरा )?दिन)"),
-    ).test(counts)
-      ? value
-      : null;
-  const fields = intake ? intakeFields(numbers, data, grounded) : null;
+  const fields =
+    intake || paymentMention ? intakeFields(numbers, data, grounded) : null;
   const dated = (data.rows || []).filter((r) => date(r.date));
 
   return {
     ...(intake
       ? {
-          fullDays:
-            dated.length || fields.ambiguousCount
-              ? null
-              : data.fullDays == null
-                ? fields.count
-                : supported(data.fullDays, false),
-          halfDays: dated.length ? null : supported(data.halfDays, true),
+          fullDays: dated.length ? null : fields.fullDays,
+          halfDays: dated.length ? null : fields.halfDays,
           received: fields.received,
         }
       : {}),
     site: data.site,
-    full: intake ? fields.full : grounded(data.full),
-    half: grounded(data.half),
+    full: fields ? fields.full : grounded(data.full),
+    half: fields ? fields.half : grounded(data.half),
     rows: (intake ? dated : data.rows || []).map((r) => ({
       ...r,
       date: date(r.date),
