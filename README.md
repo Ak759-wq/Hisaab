@@ -1,76 +1,140 @@
-# Hisaab
+# Hisaab · हिसाब
 
-[Open the production app](https://hisaab-beta-livid.vercel.app/) · Use this stable URL for the demo and for returning to saved records.
+**A voice-first wage tracker for daily-wage workers, in Hindi and English.**
 
-Daily-wage workers can keep a dated record, subtract advances and payments once, and compare attendance with another source. A difference is a question to clarify. This estimate does not establish liability or serve as verified evidence.
+[Open Hisaab](https://hisaab-beta-livid.vercel.app/) · [Try the demo](#try-the-demo) · [Run locally](#run-locally) · [Sarvam setup](#sarvam-setup)
+
+A worker remembers five full days, one half-day and a ₹2,000 advance. The attendance sheet marks one of those days absent. Hisaab helps the worker estimate the balance and find the date to check with the other record holder.
+
+Speak or type, check the draft and compare attendance side by side. The fictional demo and manual entry work without a login, database or API key.
+
+## Try the demo
+
+1. [Open the app](https://hisaab-beta-livid.vercel.app/) and select **See how Hisaab works**. Choose **हिन्दी** to switch languages. The fictional Green Park record uses no Sarvam credits.
+2. Open **My Hisaab** and check the estimate.
+
+   | Entry | Calculation | Amount |
+   | --- | --- | ---: |
+   | Five full days | 5 × ₹700 | ₹3,500 |
+   | One half-day | 1 × ₹350 | ₹350 |
+   | Advance received | Deduct once | −₹2,000 |
+   | **Estimated balance** | **₹3,850 − ₹2,000** | **₹1,850** |
+
+3. Open **Compare Records**. On 4 December, the worker recorded a full day and the second record says absent. Select **Edit** on the second record, change it to **Full day** and confirm. The discrepancy clears. The worker’s balance stays the same because their own entry did not change.
+
+![The fictional 4 December comparison shows Full day beside Absent, with an estimated ₹700 difference and an Edit button for each source.](docs/attendance-review.png)
+
+The ₹700 is an estimate at the confirmed daily rate. A mismatch alone cannot establish who is correct or what is legally owed. The demo also includes matching records, a missing rate and a possible duplicate payment.
+
+## From speech to a confirmed record
+
+Choose **Tell us about your work**. Tap **Enter manually** for a free walkthrough, or **Tap to speak** to record with microphone permission. Sending a recording to Sarvam requires separate approval and may use credits.
+
+> मैंने पाँच दिन काम किया। मेरी दिहाड़ी सात सौ रुपये थी। मुझे दो हजार रुपये एडवांस मिले।
+>
+> I worked five days at ₹700 a day and received a ₹2,000 advance.
+
+Review the transcript and editable fields. If you only know the total, choose **No, continue with the total** and confirm. The expected balance is **5 × ₹700 − ₹2,000 = ₹1,500**.
+
+- **Missing details.** If a recording mentions full days but drops the count, the review screen asks how many. Leave unknown rates blank. Enter zero for money received only if you received nothing.
+- **Dates.** Totals are enough for a balance. Attendance comparison requires dates including the year. In **My Work**, edit an undated total and choose **Replace total with dates** to avoid counting the same work twice.
+- **Payments.** The starting amount includes advances already received. Add only later payments. Hisaab flags equal amounts on the same date or when either date is unknown. Confirm a repeat only if it was a separate payment.
+- **Rates.** One record covers one worksite. A changed rate applies to every day of that type. Hisaab never derives a half-day rate by dividing the full-day rate.
+
+## How Sarvam fits in
+
+| Stage | Responsibility | Verification |
+| --- | --- | --- |
+| Speech | Saaras v4 transcribes the approved recording. | Tested live with fictional Hindi audio. |
+| Extraction | Sarvam 105B proposes work details. The backend checks them against the transcript. | Tested live. Mixed-day speech exposed missing fields. The follow-up fix was verified by replay and mocked tests. |
+| Review and calculation | The worker corrects and confirms the draft. Hisaab calculates earnings and subtracts receipts in integer paise. | Tested in English and Hindi. |
+| Attendance upload | Optional Document AI extracts an editable attendance draft from an image or single-page PDF. | Mocked tests only. |
+| Spoken summary | Optional text-to-speech reads confirmed totals when requested. | Mocked tests only. |
+
+**Why the review step matters.** In a mixed-day test, the transcript omitted the word “five.” Replaying it after the fix recovered one half-day, the ₹700 and ₹350 rates, and ₹2,000 received. The worker still had to enter the missing five full days. Confirming those entries produced ₹1,850.
+
+## Saving and sharing
+
+- **Continue without saving** keeps the record in the current tab. Reloading or closing the tab clears it.
+- **Save on this device** stores the confirmed personal record, subsequent confirmed edits and language in browser local storage. Return using the same browser and [production URL](https://hisaab-beta-livid.vercel.app/). Anyone with access to that browser may see it. Browser data can be lost or cleared.
+- **Delete saved record** removes the browser copy while leaving the current session open. **Clear my data** also closes the active record. The fictional demo stays separate.
+- **Review & export** lets you copy, download or print a summary. **Share summary on WhatsApp** opens an editable preview without worksite names or notes by default. Continuing passes the text to WhatsApp. You choose the recipient and send it yourself.
+
+The saved record includes confirmed entries, notes and the worksite label. It excludes API keys, recordings, transcripts and document files. Deleting a record does not remove downloaded copies, browser history or messages already shared.
 
 ## Run locally
 
-Use Node.js 24 and npm. From the project directory run
+Use Node.js 24 and npm.
 
 ```sh
+git clone https://github.com/Ak759-wq/Hisaab.git
+cd Hisaab
 npm ci
 npm run build
 npm start
 ```
 
-Open http://localhost:3000. Express serves the built React, TypeScript and Tailwind frontend and the optional Sarvam endpoints on the same origin. For frontend development, keep the server running on 3000 and run `npm run dev` in another terminal. Vite proxies /api to Express. No login, database or key is required for manual use.
+Open [localhost:3000](http://localhost:3000). For frontend development, keep Express running and start `npm run dev` in a second terminal. Vite forwards `/api` requests to Express.
 
-## Try it
+## Sarvam setup
 
-Choose English (default) or हिन्दी. Select **See how Hisaab works** for the fictional Green Park site, December 2025. Five days at ₹700 plus one at ₹350 give ₹3,850. The ₹2,000 advance leaves ₹1,850. Open Compare Records to see the ₹700 difference on 4 December. Change the second entry to Full day to resolve the mismatch. Editing your own day also recalculates earnings.
+For local development, copy [`.env.example`](.env.example) to `.env`, fill in the desired server variables and restart Express. Keep secrets out of Git, browser code, logs and `VITE_` variables.
 
-The scenario selector replaces the current case after confirmation. Try six matching dates, an unknown half-day rate (excluded until set), and a possible duplicate ₹2,000 advance awaiting review. All four cases use fictional entries. Fictional drafts are labelled and require no provider call. **Tell us about your work** opens a blank personal record. Read the storage notice before speaking or typing. The microphone only starts when tapped. Sending to Sarvam requires a separate confirmation.
-
-For a manual walkthrough, enter 5 full days, ₹700 per day and ₹2,000 received. Review, choose **No, continue with the total**, then confirm. Check the ₹1,500 balance and expand the calculation. Use **See details** to open the dashboard. From My Work, edit an undated total and choose **Replace total with dates** to convert it without adding those earnings twice. An undated total never creates comparison dates.
-
-Leave unknown amounts blank. Enter zero for money received only if nothing was received. Rates apply to all days of their respective type. The starting receipt is one total, so only add new payments later. Personal records start in tab memory. After confirmation, **Save on this device** opts into saving future confirmed edits in this browser. **Continue without saving** keeps the record in memory. Use **Review & export** to copy, download or print before leaving. The browser may suppress exit warnings, especially on phones.
-
-## Optional Sarvam setup
-
-Copy .env.example to .env on the server, fill only the options you need and restart Express. Never prefix secrets with VITE_. Leave values blank to disable optional features.
-
-| Variable | Purpose |
+| Server variable | When to set it |
 | --- | --- |
-| SARVAM_API_KEY | Server subscription key. Enables Saaras v4 transcription followed by Sarvam 105B structured draft extraction. |
-| SARVAM_DOCUMENT_AI | Set to true with an authorized key to enable Document AI Extract. Use a fictional PNG, JPEG or single-page PDF up to 4 MB with a site, full dates including years, and attendance. Only attendance is imported. |
-| SARVAM_TTS_MODEL | Set to your account's approved identifier for Sarvam’s latest TTS model to enable optional audio on the calculation and summary. |
-| SARVAM_TTS_SPEAKER | Optional compatible speaker identifier. Leave blank for provider default. |
+| `SARVAM_API_KEY` | Required for live provider calls. This alone enables the voice entry route. |
+| `SARVAM_DOCUMENT_AI` | Set to `true` to enable attendance extraction on an authorized account. |
+| `SARVAM_TTS_MODEL` | Set privately to an account-approved identifier to enable spoken summaries. |
+| `SARVAM_TTS_SPEAKER` | Optional compatible speaker. Leave blank for the provider default. |
 
-The public [speech](https://docs.sarvam.ai/api-reference/speech-to-text/transcribe), [chat](https://docs.sarvam.ai/api-reference/chat/chat-completions-v2), [document](https://docs.sarvam.ai/doc-ai/getting-started/quickstart-api) contracts informed the implementation. Live provider requests, account entitlements and private model compatibility remain unverified. Audio uses the public REST contract. A different private contract would require adapter changes. A configured key does not guarantee access.
+### Deploy on Vercel
 
-## Vercel
+Use the repository root, Vite preset, Node.js 24, `npm run build` and output directory `dist`. Include the source and `api/` directory so Vercel builds the server routes. Add the variables to the intended environment in **Settings → Environment Variables**, mark sensitive values accordingly and redeploy.
 
-Use the directory containing package.json and vercel.json as the Vercel project root. Use the Vite preset with Node.js 24. The static output is dist. Keep api, backend and src in the project. Deploying only dist omits all API routes. The Web handler in api/[action].mjs serves /api/status, /api/voice, /api/document and /api/tts. Express is used only for local hosting. Vercel function duration is set to 120 seconds to accommodate the 90-second provider deadline. The 4 MB file limit leaves room for form headers under Vercel’s 4.5 MB default request limit.
+Check [production status](https://hisaab-beta-livid.vercel.app/api/status) or run the following locally.
 
-In Project Settings → Environment Variables add the variables listed above to the intended environments, mark the key and private configuration as sensitive and redeploy. Keep .env local. Do not put configuration in client code or build logs. The status endpoint returns configuration flags only. It cannot validate provider credentials. The status route is safe to check without triggering any paid request. The protection value `instance` indicates an in-memory rate limiter.
+```sh
+curl http://localhost:3000/api/status
+```
 
-## Credit protection
+`GET /api/status` reports configuration without contacting Sarvam. A true flag cannot confirm key validity, credits or account access. Use the production domain for demos. A deployment-specific URL keeps serving that particular build.
 
-- The fictional demo has no API calls. Open My Work and choose Review sample draft for a labelled simulation of 7 December. Cancel to preserve the sample balance. Review & export offers copy, download and print before closing the tab.
-- Each running server instance allows three attempts per feature per hour with a 10-second cooldown, including failed calls. Cold starts reset counters and concurrent instances have independent limits. This cannot guarantee a deployment-wide spending cap. No extra database is required.
-- Limits count actions rather than provider charges. Public visitors can use the allowance. Set a provider-side spending cap where available. A 1.5 MB audio limit, 4 MB single-page file limit, file signature checks and a 90-second provider timeout also apply. There are no automatic resubmissions.
-- A single live voice check takes two Sarvam HTTP requests (Saaras and 105B). Optional spoken playback needs one additional TTS request. The smallest successful check of all three features uses six Sarvam HTTP requests. Voice takes two, document extraction takes submission plus one to six status reads plus one results fetch, and narration takes one. The maximum for those three successful actions is eleven requests. Billing may vary by provider, length and content. Agree a budget before live tests.
+### Request limits and costs
 
-## Live verification after configuration
+| Route | Input and provider activity |
+| --- | --- |
+| `POST /api/voice` | Up to 28 seconds in the recorder and 1.5 MB per upload. One transcription request, then one extraction request only after a usable transcript. |
+| `POST /api/document` | JPG, PNG or single-page PDF up to 4 MB. One submission, one to six status checks and one result fetch on success. |
+| `POST /api/tts` | One request for a new spoken summary of confirmed totals. |
 
-Use a blank record with fictional details and a secure browser context. Check each confirmation against the actual input.
+Microphone access requires HTTPS or localhost. Provider calls have a 90-second overall deadline. Voice requests have no automatic retries. HTTP request counts do not determine exact credit cost.
 
-1. Select Tell us about your work, choose Tap to speak, grant microphone permission and say “I worked a full day at Green Park on 4 December 2025 at 700 rupees per day and received 200 rupees.” Stop and review the transcript, date, type and rates. Correct the draft if necessary and confirm once. Unrecognized number words and ambiguous dates may require typing. Existing rates remain visible when a new rate cannot be extracted. A confirmed rate change applies to the entire site.
-2. Choose Compare another record and choose Upload attendance sheet. Use a printed fictional sheet with that site, 4 December 2025 and Absent. Check each extracted field before confirming. Confirm a ₹700 difference for a ₹700 full day. Overlapping second-record dates require replacement approval. Other dates remain in place.
-3. Return to your balance and choose Listen to my hisaab. Compare the audio to confirmed earnings, payments and balance. Confirm silence before clicking. If autoplay protection blocks playback after loading, use the audio controls. Choose one language for the first check. No sample audio or automatic demo fallback is supplied.
+**Public visitors can consume credits.** The `instance` limiter allows three attempts per feature per hour with a 10-second cooldown. Concurrent server instances have independent counters, and restarts reset them. There is no deployment-wide spending cap. Monitor usage in the provider dashboard.
 
-## Limits and privacy
+## Tests
 
-- One site and one pair of rates per tab session. Rate edits apply to all dates. Use full dates including year. Undated totals are supported for calculations. Comparison uses only dated entries. A total of up to 100 days can be converted to individual dates in one edit. Amounts are INR with up to eight whole digits and two decimals, computed in integer paise. A possible duplicate means the same amount on the same date or either date unknown. Only explicitly confirmed separate payments count twice.
-- Without consent, closing or reloading loses the record. With consent the last confirmed personal record and language are restored from localStorage on this origin. Other users of this browser can read the record. Browser data can be cleared or lost. **Delete saved record** removes the browser copy and keeps the current tab open without saving. Clear my data removes the active record too. Demo entries, raw audio, transcripts and document files are never included in the saved record. Confirmed entries, notes and worksite labels are included.
-- **Share summary on WhatsApp** previews editable estimates and differences without worksite labels or notes. Continuing opens a WhatsApp URL containing that text. Choose the recipient and send in WhatsApp. A browser history or downloaded copy may remain after deleting local data.
-- Only explicit provider actions send recordings, transcribed text, uploaded documents or the spoken calculation through the backend to Sarvam. The app does not write these to disk or a database. Provider handling is subject to its policies. Use fictional examples. Do not include identity or banking information.
-- Speech needs microphone permission on HTTPS or localhost and a supported MediaRecorder format. Recording stops after 28 seconds. Include the year when speaking. Review all drafts for errors. Extraction allows up to 100 rows. Audio uses the calculated earnings, receipts, excluded count and number of attendance questions. Names, notes, dates and worksite labels are omitted. Requests time out and can fall back to manual entry.
-- Verified locally with the built Express app and Chromium. For a private host, use the same build and start commands, HTTPS and server-side environment variables. The server respects PORT. For wider use consider stronger access controls and provider cost monitoring.
+The automated suites use fictional data and intercepted provider responses. They need no Sarvam key.
 
-## Verification
+```sh
+npm test
+npm run build
+```
 
-`npm test` runs ledger, provider validation and request-handler tests. `npm run build` type-checks and builds. With the app running, `npm run test:browser` runs English desktop and Hindi mobile flows, including device storage, comparison and an intercepted WhatsApp link. No message leaves the browser in these tests. Set CHROMIUM_PATH if Chromium is outside /usr/bin/chromium and APP_URL for a different local origin.
+With `npm start` running, open a second terminal for the Chromium tests.
 
-Run `node mock.browser.mjs` against localhost:3000 to test the voice and document review dialogs using intercepted, fictional API responses and a synthetic microphone. No Sarvam key is needed.
+```sh
+npm run test:browser
+node mock.browser.mjs
+```
+
+Set `CHROMIUM_PATH` if Chromium is outside `/usr/bin/chromium`. Set `APP_URL` to test another local origin. The browser suites cover English desktop and Hindi mobile journeys, microphone denial, draft correction, device storage, attendance comparison and WhatsApp preview. They intercept the WhatsApp handoff without sending a message.
+
+## Code map
+
+| Area | Start here |
+| --- | --- |
+| Voice capture and review | [Provider](src/Provider.tsx) · [Intake](src/Intake.tsx) |
+| Wage calculations and record comparison | [Ledger](src/ledger.ts) · [Workspace](src/Workspace.tsx) |
+| Opt-in browser storage | [Device storage](src/device.ts) |
+| Server routes and limits | [API handler](api/%5Baction%5D.mjs) · [Rate limiter](backend/budget.mjs) |
+| Transcript checks | [Intake parser](backend/intake.mjs) · [Validation](backend/validation.mjs) |
