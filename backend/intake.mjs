@@ -14,8 +14,36 @@ export function decimalText(value) {
 }
 
 const units = "शून्य एक दो तीन चार पाँच छह सात आठ नौ दस".split(" ");
-function words(text) {
+// Saaras can return Hindi in Latin script. Normalize only for evidence
+// checks, so the review screen still shows exactly what the worker said.
+function romanHindi(text) {
+  if (!/\b(?:din|diha+[rd]i|mujhe|mujhko|rupaye|rupay|rupye)\b/.test(text))
+    return text;
   return text
+    .replace(/\b(?:paanch|panch)\b/g, "पाँच")
+    .replace(/\b(?:poore|pure) din\b/g, "पूरे दिन")
+    .replace(/\b(?:aadha|adha|aadhe|adhe) din\b/g, "आधा दिन")
+    .replace(/\bdin\b/g, "दिन")
+    .replace(/\bkiya\b/g, "किया")
+    .replace(/\bmeri\b/g, "मेरी")
+    .replace(/\bdiha+[rd]i\b/g, "दिहाड़ी")
+    .replace(/\bthi\b/g, "थी")
+    .replace(/\bkarna hai\b/g, "करना है")
+    .replace(/\bhai\b/g, "है")
+    .replace(/\b(?:mujhe|mujhko)\b/g, "मुझे")
+    .replace(/\b(?:rupaye|rupay|rupye|rupees?)\b/g, "रुपये")
+    .replace(/\badvance(?= (?:mile\b|mila\b|मिले|मिला))/g, "एडवांस")
+    .replace(/\bmile\b/g, "मिले")
+    .replace(/\bmila\b/g, "मिला")
+    .replace(/\b(?:nahi|nahin)\b/g, "नहीं")
+    .replace(/\b(?:baaki|baki)\b/g, "बाकी")
+    .replace(/\b(?:chutti|chhutti)\b/g, "छुट्टी")
+    .replace(/\bpehle\b/g, "पहले")
+    .replace(/\bbaad\b/g, "बाद");
+}
+
+function words(text) {
+  return romanHindi(text)
     .normalize("NFD")
     .replace(/पांच/g, "पाँच")
     .replace(/(?<![\p{L}\p{M}])छः(?![\p{L}\p{M}])/gu, "छह")
@@ -52,9 +80,9 @@ function words(text) {
 }
 
 const planned =
-  /करूँगा|करूंगा|करूँगी|करूंगी|करेंगे|करना है|करने वाला|करने वाली|करना होगा|अगले|आने वाले|\b(?:will|would|planning|plan to|scheduled|tomorrow|going to|next|promised)\b/u;
+  /करूँगा|करूंगा|करूँगी|करूंगी|करेंगे|करना है|करने वाला|करने वाली|करना होगा|अगले|आने वाले|\b(?:will|would|planning|plan to|scheduled|karunga|karungi|karenge|agle|karna hai|tomorrow|going to|next|promised)\b/u;
 const pending =
-  /मिलने (?:हैं|है|थे|था|वाले|वाला)|मिलना|मिलेगा|मिलेंगे|बाकी|बकाया|देना है|नहीं मिले|नही मिले|\b(?:will|promised|pending|unpaid|due|owed|expecting|not yet|to receive|haven't|never|not paid)\b/u;
+  /मिलने (?:हैं|है|थे|था|वाले|वाला)|मिलना|मिलेगा|मिलेंगे|बाकी|बकाया|देना है|नहीं मिले|नही मिले|\b(?:milega|milenge|milna|milne|will|promised|pending|unpaid|due|owed|expecting|not yet|to receive|haven't|never|not paid)\b/u;
 export const futureWork = (text) => planned.test(text);
 export const pendingMoney = (text) => pending.test(text);
 

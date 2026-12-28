@@ -14,6 +14,7 @@ try {
   p.setDefaultTimeout(15000);
   let mixed = false;
   let payments = false;
+  let roman = false;
   const posted = [];
   let allowed = true;
   await p.addInitScript(() => {
@@ -41,24 +42,30 @@ try {
         tts: true,
         protection: "instance",
       },
-      voice: payments
+      voice: roman
         ? speechDraft(
-            {},
-            "मैंने पाँच दिन काम किया। मेरी दिहाड़ी सात सौ रुपये थी। मुझे एक हजार रुपये और पाँच सौ रुपये मिले।",
+            { fullDays: 5, full: "700", received: "2000" },
+            "Maine aaj 5 din kaam kiya. Meri dihaari ₹700 thi, mujhe ₹2000 advance mile.",
             "intake",
           )
-        : mixed
+        : payments
           ? speechDraft(
-              { full: "700" },
-              "मैंने पूरे दिन और एक आधा दिन काम किया। दिहाड़ी 700 रुपये थी। आधे दिन के 350 रुपये। मुझे 2000 रुपये एडमांस मिले।",
+              {},
+              "मैंने पाँच दिन काम किया। मेरी दिहाड़ी सात सौ रुपये थी। मुझे एक हजार रुपये और पाँच सौ रुपये मिले।",
               "intake",
             )
-          : {
-              transcript:
-                "Fictional test. Full day on 4 December 2025 at 700 rupees.",
-              full: "700",
-              rows: [{ kind: "half", date: "2025-12-04" }],
-            },
+          : mixed
+            ? speechDraft(
+                { full: "700" },
+                "मैंने पूरे दिन और एक आधा दिन काम किया। दिहाड़ी 700 रुपये थी। आधे दिन के 350 रुपये। मुझे 2000 रुपये एडमांस मिले।",
+                "intake",
+              )
+            : {
+                transcript:
+                  "Fictional test. Full day on 4 December 2025 at 700 rupees.",
+                full: "700",
+                rows: [{ kind: "half", date: "2025-12-04" }],
+              },
       document: { rows: [{ kind: "full", date: "2025-12-04" }] },
     };
     if (!Object.hasOwn(fixtures, action)) return route.abort();
@@ -172,6 +179,37 @@ try {
   assert.match(await p.locator(".answer").innerText(), /₹2,000/);
   console.log(
     "Separate receipts blocked before review, confirmed balance ₹2,000",
+  );
+
+  roman = true;
+  await p.reload();
+  await click("header .pill");
+  await p.evaluate(() => {
+    window.allowMic = true;
+  });
+  await click(".speak .provider button");
+  await p.getByText("Stop & review").click();
+  await p.getByText("Send to Sarvam", { exact: true }).click();
+  await p.locator("[name=fullDays]").waitFor();
+  for (const [name, value] of Object.entries({
+    fullDays: "5",
+    full: "700",
+    received: "2000",
+    halfDays: "",
+    site: "",
+  })) {
+    const input = p.locator('[name="' + name + '"]');
+    assert.equal(await input.inputValue(), value, name);
+    assert.ok(await input.isEditable());
+  }
+  assert.equal(await p.locator(".voice-check, .answer").count(), 0);
+  await click(".submit-entry");
+  await p.locator(".dates button").last().click();
+  await click(".submit-entry");
+  await p.locator(".answer").waitFor();
+  assert.match(await p.locator(".answer").innerText(), /₹1,500/);
+  console.log(
+    "Roman Hindi autofilled 5, ₹700, ₹2000; confirmed balance ₹1,500",
   );
 } finally {
   await browser.close();

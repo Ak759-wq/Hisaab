@@ -607,3 +607,38 @@ test("adjacent payment clauses do not repeat the middle amount", () => {
   assert.deepEqual(repeat.receipts, ["500", "500"]);
   assert.equal(repeat.received, null);
 });
+
+test("Roman Hindi binds days, daily rate and advance to separate fields", () => {
+  const transcript =
+    "Maine aaj 5 din kaam kiya. Meri dihaari ₹700 thi, mujhe ₹2000 advance mile.";
+  for (const candidate of [
+    {},
+    { fullDays: 5, full: "700", received: "2000" },
+  ]) {
+    const d = speechDraft(candidate, transcript, "intake");
+    assert.equal(d.transcript, transcript);
+    assert.equal(d.fullDays, 5);
+    assert.equal(d.full, "700");
+    assert.equal(d.received, "2000");
+    assert.ok(!d.reviewPayments);
+    assert.equal(d.halfDays, null);
+    assert.deepEqual(d.rows, []);
+  }
+});
+test("Roman Hindi rejects unworked days and unreceived advances", () => {
+  for (const transcript of [
+    "5 din chhutti thi. Mujhe ₹2000 advance nahi mile.",
+    "5 din kaam karna hai. Mujhe ₹2000 advance milenge.",
+    "5 din kaam karunga. Mujhe ₹2000 advance milenge.",
+    "5 din pehle mujhe ₹2000 advance milna tha.",
+  ]) {
+    const d = speechDraft(
+      { fullDays: 5, received: "2000" },
+      transcript,
+      "intake",
+    );
+    assert.equal(d.fullDays, null);
+    assert.equal(d.received, null);
+    assert.equal(d.full, null);
+  }
+});
