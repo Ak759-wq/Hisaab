@@ -1,5 +1,12 @@
 import React, { useState, useRef, useEffect } from "react";
-import { Mic, ScanLine, Volume2, Square, LoaderCircle } from "lucide-react";
+import {
+  Mic,
+  Send,
+  ScanLine,
+  Volume2,
+  Square,
+  LoaderCircle,
+} from "lucide-react";
 import type { T } from "./main";
 import type { Row } from "./ledger";
 export type Draft = {
@@ -46,6 +53,7 @@ export default function Provider({
     [busy, set] = useState(""),
     [msg, say] = useState(""),
     [recording, rec] = useState(false),
+    [clip, setClip] = useState<Blob | null>(null),
     [elapsed, tick] = useState(0),
     [audio, play] = useState(""),
     [script, caption] = useState("");
@@ -110,15 +118,6 @@ export default function Provider({
       );
       return;
     }
-    if (
-      !confirm(
-        t(
-          "Send to Sarvam now? This may use credits.",
-          "अभी Sarvam को भेजें? इसमें क्रेडिट लग सकते हैं।",
-        ),
-      )
-    )
-      return;
     set(
       summary
         ? t("Preparing audio…", "ऑडियो बन रहा है…")
@@ -265,7 +264,7 @@ export default function Provider({
         m.stream.getTracks().forEach((x) => x.stop());
         rec(false);
         if (alive.current && !failed)
-          send(new Blob(chunks, { type: mimeType.split(";")[0] }));
+          setClip(new Blob(chunks, { type: mimeType.split(";")[0] }));
       };
       m.start();
       tick(0);
@@ -282,28 +281,32 @@ export default function Provider({
   }
   const Icon = busy
     ? LoaderCircle
-    : recording
-      ? Square
-      : summary
-        ? Volume2
-        : scan
-          ? ScanLine
-          : Mic;
+    : clip
+      ? Send
+      : recording
+        ? Square
+        : summary
+          ? Volume2
+          : scan
+            ? ScanLine
+            : Mic;
   const intake = context === "intake";
-  const label = recording
-    ? t("Stop & review", "रोकें और देखें")
-    : intake
-      ? busy ||
-        (!caps?.voice || blocked
-          ? t("Voice unavailable", "आवाज़ उपलब्ध नहीं")
-          : t("Tap to speak", "बोलने के लिए दबाएँ"))
-      : summary
-        ? t("Listen to my hisaab", "मेरा हिसाब सुनें")
-        : scan
-          ? t("Upload attendance sheet", "हाज़िरी शीट अपलोड करें")
-          : context === "work"
-            ? t("Speak to add work", "बोलकर काम जोड़ें")
-            : t("Speak to fill in details", "बोलकर जानकारी भरें");
+  const label = clip
+    ? t("Send to Sarvam", "Sarvam को भेजें")
+    : recording
+      ? t("Stop & review", "रोकें और देखें")
+      : intake
+        ? busy ||
+          (!caps?.voice || blocked
+            ? t("Voice unavailable", "आवाज़ उपलब्ध नहीं")
+            : t("Tap to speak", "बोलने के लिए दबाएँ"))
+        : summary
+          ? t("Listen to my hisaab", "मेरा हिसाब सुनें")
+          : scan
+            ? t("Upload attendance sheet", "हाज़िरी शीट अपलोड करें")
+            : context === "work"
+              ? t("Speak to add work", "बोलकर काम जोड़ें")
+              : t("Speak to fill in details", "बोलकर जानकारी भरें");
   const info = intake
     ? t("Ready · Up to 28 seconds", "तैयार · 28 सेकंड तक")
     : summary
@@ -342,7 +345,10 @@ export default function Provider({
                       manual
                   : missing + " " + manual,
               );
-            if (scan) picker.current?.click();
+            if (clip) {
+              setClip(null);
+              send(clip);
+            } else if (scan) picker.current?.click();
             else if (!summary) speak();
             else if (audio) player.current?.play().catch(() => say(manual));
             else send();
@@ -372,6 +378,11 @@ export default function Provider({
                       : missing}
         </p>
       </div>
+      {clip && (
+        <button type="button" onClick={() => setClip(null)}>
+          {t("Discard recording", "रिकॉर्डिंग हटाएँ")}
+        </button>
+      )}
       {scan && (
         <input
           type="file"

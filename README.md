@@ -46,7 +46,7 @@ Choose **Tell us about your work**. Select **Enter manually** to try this exampl
 >
 > I worked five days at ₹700 a day. I received two payments of ₹1,000 and ₹500.
 
-Stop recording and approve processing. Review the transcript and check that the two payments were separate. If you only know the total days, choose **No, continue with the total**. Confirm the draft to calculate the balance.
+Stop recording and select **Send to Sarvam** or **Discard recording**. If you send it, wait for processing. Review the transcript and check that the two payments were separate. If you only know the total days, choose **No, continue with the total**. Confirm the draft to calculate the balance.
 
 | Confirmed entry | Calculation | Amount |
 | --- | --- | ---: |
