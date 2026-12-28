@@ -82,6 +82,11 @@ try {
   });
   await click(".speak .provider button");
   await p.getByText("Stop & review").click();
+  await p.getByText("Discard recording").click();
+  assert.deepEqual(posted, []);
+  await click(".speak .provider button");
+  await p.getByText("Stop & review").click();
+  await p.getByText("Send to Sarvam", { exact: true }).click();
   await p.getByText("Fictional test. Full day", { exact: false }).waitFor();
   assert.equal(await p.locator(".answer").count(), 0);
   await p.locator(".intake select").selectOption("full");
@@ -114,6 +119,7 @@ try {
   });
   await click(".speak .provider button");
   await p.getByText("रोकें और देखें").click();
+  await p.getByText("Sarvam को भेजें", { exact: true }).click();
   await p.locator(".voice-check").waitFor();
   assert.match(await p.locator(".voice-check").innerText(), /कितने पूरे दिन/);
   await click(".submit-entry");
@@ -152,6 +158,7 @@ try {
   });
   await click(".speak .provider button");
   await p.getByText("Stop & review").click();
+  await p.getByText("Send to Sarvam", { exact: true }).click();
   await p.locator(".receipts").waitFor();
   assert.equal(await p.locator("[name=receipt0]").inputValue(), "1000");
   assert.equal(await p.locator("[name=receipt1]").inputValue(), "500");
