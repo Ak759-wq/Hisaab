@@ -1,4 +1,10 @@
-import { digits, decimalText, intakeFields } from "./intake.mjs";
+import {
+  digits,
+  decimalText,
+  intakeFields,
+  futureWork,
+  pendingMoney,
+} from "./intake.mjs";
 import { z } from "zod";
 export function joinAudio(parts) {
   // Sarvam's JS example joins the encoded fragments before decoding.
@@ -107,7 +113,9 @@ export function speechDraft(raw, transcript, mode) {
     );
   const fields =
     intake || paymentMention ? intakeFields(numbers, data, grounded) : null;
-  const dated = (data.rows || []).filter((r) => date(r.date));
+  const rows =
+    futureWork(source) && (intake || mode === "work") ? [] : data.rows || [];
+  const dated = rows.filter((r) => date(r.date));
 
   return {
     ...(intake
@@ -115,15 +123,17 @@ export function speechDraft(raw, transcript, mode) {
           fullDays: dated.length ? null : fields.fullDays,
           halfDays: dated.length ? null : fields.halfDays,
           received: fields.received,
+          ...(fields.receipts.length ? { receipts: fields.receipts } : {}),
+          ...(fields.reviewPayments ? { reviewPayments: true } : {}),
         }
       : {}),
     site: data.site,
     full: fields ? fields.full : grounded(data.full),
     half: fields ? fields.half : grounded(data.half),
-    rows: (intake ? dated : data.rows || []).map((r) => ({
+    rows: (intake ? dated : rows).map((r) => ({
       ...r,
       date: date(r.date),
-      amount: pay ? grounded(r.amount) : null,
+      amount: pay && !pendingMoney(source) ? grounded(r.amount) : null,
       kind: (pay
         ? ["advance", "payment"]
         : ["full", "half", "absent"]

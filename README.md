@@ -38,7 +38,7 @@ Review the transcript and editable fields. If you only know the total, choose **
 
 - **Missing details.** If a recording mentions full days but drops the count, the review screen asks how many. Leave unknown rates blank. Enter zero for money received only if you received nothing.
 - **Dates.** Totals are enough for a balance. Attendance comparison requires dates including the year. In **My Work**, edit an undated total and choose **Replace total with dates** to avoid counting the same work twice.
-- **Payments.** The starting amount includes advances already received. Add only later payments. Hisaab flags equal amounts on the same date or when either date is unknown. Confirm a repeat only if it was a separate payment.
+- **Payments.** Check each receipt in a voice draft and confirm that the payments are separate, or enter a single total. Leave promised payments out of the amount received. Add only later payments. Hisaab flags equal amounts on the same date or when either date is unknown. Confirm a repeat only if it was a separate payment.
 - **Rates.** One record covers one worksite. A changed rate applies to every day of that type. Hisaab never derives a half-day rate by dividing the full-day rate.
 
 ## How Sarvam fits in
@@ -46,10 +46,10 @@ Review the transcript and editable fields. If you only know the total, choose **
 | Stage | Responsibility | Verification |
 | --- | --- | --- |
 | Speech | Saaras v4 transcribes the approved recording. | Tested live with fictional Hindi audio. |
-| Extraction | Sarvam 105B proposes work details. The backend checks them against the transcript. | Tested live. Mixed-day speech exposed missing fields. The follow-up fix was verified by replay and mocked tests. |
+| Extraction | Sarvam 105B proposes work details. The backend checks them against the transcript. | Live tests covered mixed workdays and separate ₹1,000 and ₹500 payments. Missing counts still require review. |
 | Review and calculation | The worker corrects and confirms the draft. Hisaab calculates earnings and subtracts receipts in integer paise. | Tested in English and Hindi. |
-| Attendance upload | Optional Document AI extracts an editable attendance draft from an image or single-page PDF. | Mocked tests only. |
-| Spoken summary | Optional text-to-speech reads confirmed totals when requested. | Mocked tests only. |
+| Attendance upload | Optional Document AI extracts an editable attendance draft from an image or single-page PDF. | Tested live with one fictional three-row PDF. All dates and attendance types matched. |
+| Spoken summary | Optional text-to-speech reads confirmed totals when requested. | Tested live with a Hindi wage summary. The returned audio played to completion in Chromium. |
 
 **Why the review step matters.** In a mixed-day test, the transcript omitted the word “five.” Replaying it after the fix recovered one half-day, the ₹700 and ₹350 rates, and ₹2,000 received. The worker still had to enter the missing five full days. Confirming those entries produced ₹1,850.
 
@@ -107,7 +107,7 @@ curl http://localhost:3000/api/status
 | `POST /api/document` | JPG, PNG or single-page PDF up to 4 MB. One submission, one to six status checks and one result fetch on success. |
 | `POST /api/tts` | One request for a new spoken summary of confirmed totals. |
 
-Microphone access requires HTTPS or localhost. Provider calls have a 90-second overall deadline. Voice requests have no automatic retries. HTTP request counts do not determine exact credit cost.
+Microphone access requires HTTPS or localhost. Provider calls have a 90-second overall deadline. Voice requests have no automatic retries. The `X-Provider-Requests` response header counts outgoing provider attempts, including document status checks. HTTP request counts do not determine exact credit cost.
 
 **Public visitors can consume credits.** The `instance` limiter allows three attempts per feature per hour with a 10-second cooldown. Concurrent server instances have independent counters, and restarts reset them. There is no deployment-wide spending cap. Monitor usage in the provider dashboard.
 

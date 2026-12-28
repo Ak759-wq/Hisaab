@@ -6,6 +6,8 @@ export type Draft = {
   fullDays?: number;
   halfDays?: number;
   received?: string;
+  receipts?: string[];
+  reviewPayments?: boolean;
   site?: string;
   full?: string;
   half?: string;

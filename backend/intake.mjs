@@ -51,9 +51,17 @@ function words(text) {
     );
 }
 
+const planned =
+  /करूँगा|करूंगा|करूँगी|करूंगी|करेंगे|करना है|करने वाला|करने वाली|करना होगा|अगले|आने वाले|\b(?:will|would|planning|plan to|scheduled|tomorrow|going to|next|promised)\b/u;
+const pending =
+  /मिलने (?:हैं|है|थे|था|वाले|वाला)|मिलना|मिलेगा|मिलेंगे|बाकी|बकाया|देना है|नहीं मिले|नही मिले|\b(?:will|promised|pending|unpaid|due|owed|expecting|not yet|to receive|haven't|never|not paid)\b/u;
+export const futureWork = (text) => planned.test(text);
+export const pendingMoney = (text) => pending.test(text);
+
 export function intakeFields(text, data, grounded) {
   const normalized = words(text.replace(/[ \t]+/g, " ").replace(/₹\s*/g, "₹"));
   const sentences = normalized
+    .replace(/\b(?:a|an) half[- ]day\b(?! (?:rate|wage))/g, "1 half day")
     .split(
       /[।!?\n,;]|\.(?!\d)| और |\band\b|(?<=किया|थी|है) (?=मेरी |मुझे |दिहाड़ी )/u,
     )
@@ -79,6 +87,10 @@ export function intakeFields(text, data, grounded) {
     "^(?:मुझे |मुझको )?(?:(?:एडवांस|अग्रिम|अडवांस) (?:में )?)?" +
       amount +
       " (?:(?:एडवांस|अग्रिम|एडमास|अडवांस) )?मिल(?:े|ा)(?: थे| हैं| था| है)?$",
+    "u",
+  );
+  const tookAdvance = new RegExp(
+    "^(?:मैंने )?" + amount + " (?:एडवांस|अग्रिम) (?:लिया|लिए|ली)(?: था| थे)?$",
     "u",
   );
   const paid = new RegExp(
@@ -128,21 +140,78 @@ export function intakeFields(text, data, grounded) {
       return null;
     return grounded(candidate);
   }
+  // Only split explicit receipts. Never silently count the first or last amount
+  // in a list or assume that equal amounts are separate payments.
+  const receiptPatterns = [payment, tookAdvance, paid];
+  const byClause = new Map();
+  const justMoney = new RegExp("^" + amount + "$", "u");
+  const currency = /₹|रुपये|रुपए|rupees?/u;
+  let unsafe = false;
+  for (let i = 0; i < sentences.length; i++) {
+    const s = sentences[i];
+    if (!receivedCue.test(s)) continue;
+    if (pending.test(s) || uncertain.test(s)) {
+      unsafe = true;
+      continue;
+    }
+    const direct = receiptPatterns.map((re) => s.match(re)).find(Boolean);
+    if (!direct) {
+      unsafe = true;
+      continue;
+    }
+    const before = sentences[i - 1]?.replace(/^(?:मुझे|मुझको) /u, "");
+    const after = sentences[i + 1];
+    // Index by transcript clause, so a middle receipt shared by two
+    // conjunctions is included once. Equal separate receipts still need review.
+    if (before && currency.test(before) && justMoney.test(before))
+      byClause.set(i - 1, before.match(justMoney)[1]);
+    byClause.set(i, direct[1]);
+    if (after && currency.test(after) && justMoney.test(after))
+      byClause.set(i + 1, after.match(justMoney)[1]);
+  }
+  const parts = [...byClause.values()];
+  const moneyMentions = sentences.filter(
+    (s) =>
+      currency.test(s) && !dailyCue.test(s) && !halfCue.test(s) && /\d/.test(s),
+  );
+  const many = parts.length > 1 || moneyMentions.length > 1;
+  const receipts =
+    many &&
+    !unsafe &&
+    !pending.test(normalized) &&
+    parts.length >= 2 &&
+    parts.length <= 10 &&
+    parts.length >= moneyMentions.length &&
+    parts.every((v) => Number(v) > 0)
+      ? parts
+      : [];
+  const received =
+    many || pending.test(normalized)
+      ? null
+      : field(data.received, receiptPatterns, (s) => receivedCue.test(s));
   // A full-day count and a half-day count can coexist. Never sum multiple
   // statements or fill a number dropped by the speech recognizer.
   function count(pattern, candidate) {
     const matches = sentences.flatMap((s) =>
       Array.from(s.matchAll(pattern), (m) => ({ n: Number(m[1]), s })),
     );
-    if (matches.length !== 1 || uncertain.test(matches[0].s)) return null;
+    const worked = matches.filter(
+      ({ s }) =>
+        !planned.test(s) &&
+        !/(?:छुट्टी|छुट्टियाँ|अनुपस्थित|\b(?:off|absent|leave|holiday|holidays)\b)/u.test(
+          s,
+        ),
+    );
+    if (worked.length !== 1 || uncertain.test(worked[0].s)) return null;
+    const statement = worked[0];
     if (
       /\b(?:ago|later|off|absent|leave|within|after|next)\b|छुट्टी|अनुपस्थित|पहले|बाद|हर दिन/u.test(
-        matches[0].s,
+        statement.s,
       )
     )
       return null;
-    if (/\bper \d+ (?:full |half )?days?\b/.test(matches[0].s)) return null;
-    const n = matches[0].n;
+    if (/\bper \d+ (?:full |half )?days?\b/.test(statement.s)) return null;
+    const n = statement.n;
     return n > 0 && (candidate == null || candidate === n) ? n : null;
   }
   return {
@@ -160,6 +229,8 @@ export function intakeFields(text, data, grounded) {
       (s) => dailyCue.test(s) && !halfCue.test(s),
     ),
     half: field(data.half, [halfRate, perHalf], (s) => halfCue.test(s)),
-    received: field(data.received, [payment, paid], (s) => receivedCue.test(s)),
+    received,
+    receipts,
+    reviewPayments: many && !receipts.length,
   };
 }

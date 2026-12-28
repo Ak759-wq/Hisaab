@@ -533,3 +533,77 @@ test("payment amounts cannot change worksite rates", () => {
     [5, "700", "2000"],
   );
 });
+test("future and leave days cannot be credited as completed work", () => {
+  for (const s of [
+    "मैं पाँच दिन काम करूँगा।",
+    "I will work five days.",
+    "मैंने पाँच दिन छुट्टी ली।",
+  ]) {
+    assert.equal(speechDraft({ fullDays: 5 }, s, "intake").fullDays, null);
+  }
+  assert.equal(
+    speechDraft({}, "मैंने पाँच दिन काम किया, दो दिन छुट्टी थी।", "intake").fullDays,
+    5,
+  );
+  assert.equal(
+    speechDraft({}, "I worked five days and a half day.", "intake").halfDays,
+    1,
+  );
+  assert.deepEqual(
+    speechDraft(
+      { rows: [{ date: "2025-12-04", kind: "full" }] },
+      "I will work on 4 December 2025.",
+      "work",
+    ).rows,
+    [],
+  );
+});
+test("promised and outstanding payments are never automatically deducted", () => {
+  for (const s of [
+    "मुझे 500 रुपये मिलने हैं।",
+    "I was promised an advance of 500 rupees.",
+    "I have not yet received 500 rupees.",
+  ]) {
+    assert.equal(speechDraft({ received: "500" }, s, "intake").received, null);
+    assert.equal(
+      speechDraft({ rows: [{ amount: "500", kind: "advance" }] }, s, "payments")
+        .rows[0].amount,
+      null,
+    );
+  }
+  assert.equal(
+    speechDraft(
+      {},
+      "5 दिन काम किया, 700 रुपये रोज, 2000 रुपये एडवांस लिया।",
+      "intake",
+    ).received,
+    "2000",
+  );
+});
+test("separate receipts require individual review instead of a partial deduction", () => {
+  for (const s of [
+    "मुझे 1000 रुपये और 500 रुपये मिले।",
+    "I received 1,000 rupees and 500 rupees.",
+    "मुझे 1000 रुपये मिले। मुझे 500 रुपये मिले।",
+  ]) {
+    const d = speechDraft({ received: "500" }, s, "intake");
+    assert.equal(d.received, null);
+    assert.deepEqual(d.receipts, ["1000", "500"]);
+  }
+});
+
+test("adjacent payment clauses do not repeat the middle amount", () => {
+  const d = speechDraft(
+    {},
+    "I received 1000 rupees and 500 rupees and I received 200 rupees.",
+    "intake",
+  );
+  assert.deepEqual(d.receipts, ["1000", "500", "200"]);
+  const repeat = speechDraft(
+    {},
+    "I received 500 rupees and 500 rupees.",
+    "intake",
+  );
+  assert.deepEqual(repeat.receipts, ["500", "500"]);
+  assert.equal(repeat.received, null);
+});

@@ -353,3 +353,19 @@
   outline: 3px solid #215abe;
   outline-offset: 2px;
 }
+.intake .confirm-receipts {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 14px 0;
+}
+.intake .confirm-receipts input {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  accent-color: #143d99;
+}
+.receipts button {
+  color: #103a96;
+  text-decoration: underline;
+}

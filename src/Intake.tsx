@@ -40,6 +40,11 @@ export default function Intake({
     received: "",
   });
   const [rows, update] = useState<Row[]>([]);
+  const [receipts, split] = useState<string[]>([]);
+  const [checked, verify] = useState(false);
+  const [multiple, reviewMany] = useState(false);
+  const amounts = receipts.map(paise);
+  const repeat = new Set(amounts).size !== amounts.length;
   const [transcript, heard] = useState("");
   const [error, warn] = useState("");
   const [asked, ask] = useState("");
@@ -91,7 +96,7 @@ export default function Intake({
         "What was the agreed half-day rate?",
         "आधे दिन की तय मज़दूरी कितनी थी?",
       );
-    if (!data.received)
+    if (!data.received && !receipts.length)
       questions.received = t(
         "How much did you receive, including advances?",
         "एडवांस सहित कितने रुपये मिले?",
@@ -110,6 +115,9 @@ export default function Intake({
   }
   function receive(d: Draft) {
     heard(d.transcript || "");
+    split(d.receipts ?? []);
+    verify(false);
+    reviewMany(!!d.reviewPayments);
     set({
       site: d.site || "",
       full: d.full || "",
@@ -189,6 +197,13 @@ export default function Intake({
           "दरें दो दशमलव तक लिखें या अज्ञात दर खाली छोड़ें।",
         ),
       );
+    if (receipts.length && (amounts.some((a) => !a) || !checked))
+      return warn(
+        t(
+          "Check each payment and confirm that each was received separately.",
+          "हर भुगतान जाँचें और पुष्टि करें कि सभी अलग-अलग मिले थे।",
+        ),
+      );
     if (data.received && paise(data.received) === null)
       return warn(t("Check the amount received.", "मिली राशि जाँचें।"));
     if (!dated && asked !== counts && n <= 100) {
@@ -209,10 +224,12 @@ export default function Intake({
       work: dated
         ? rows.slice().sort((a, b) => a.date.localeCompare(b.date))
         : aggregate(Number(data.fullDays), Number(data.halfDays)),
-      payments: paid
-        ? [{ ...blank(), kind: "received", amount: data.received }]
-        : [],
-      noPayment: paid === 0,
+      payments: receipts.length
+        ? receipts.map((amount) => ({ ...blank(), kind: "received", amount }))
+        : paid
+          ? [{ ...blank(), kind: "received", amount: data.received }]
+          : [],
+      noPayment: !receipts.length && paid === 0,
     });
   }
   function field(k: keyof typeof data, label: string) {
@@ -486,19 +503,105 @@ export default function Intake({
                   <Wallet />
                   {t("Money received", "मिली राशि")}
                 </h3>
-                {field(
-                  "received",
-                  t(
-                    "Total received, including advances (₹)",
-                    "एडवांस सहित कुल राशि (₹)",
-                  ),
+                {receipts.length ? (
+                  <div className="receipts">
+                    <p>
+                      {t(
+                        "Check each amount. Include only money you already received.",
+                        "हर राशि जाँचें। केवल मिले हुए पैसे शामिल करें।",
+                      )}
+                    </p>
+                    {receipts.map((value, i) => (
+                      <label key={i}>
+                        {t("Payment", "भुगतान")} {i + 1} (₹)
+                        <input
+                          name={"receipt" + i}
+                          inputMode="decimal"
+                          maxLength={11}
+                          value={value}
+                          onChange={(e) => {
+                            split(
+                              receipts.map((v, j) =>
+                                i === j ? e.target.value : v,
+                              ),
+                            );
+                            verify(false);
+                            warn("");
+                          }}
+                        />
+                      </label>
+                    ))}
+                    {amounts.every((a) => a !== null && a > 0) && (
+                      <p>
+                        {t("Total received", "कुल मिली राशि")} · ₹
+                        {(
+                          amounts.reduce<number>(
+                            (sum, x) => sum + (x ?? 0),
+                            0,
+                          ) / 100
+                        ).toLocaleString("en-IN", { maximumFractionDigits: 2 })}
+                      </p>
+                    )}
+                    {repeat && (
+                      <aside>
+                        {t(
+                          "Possible duplicate. If these refer to the same payment, enter one total instead.",
+                          "दोहरा भुगतान हो सकता है। एक ही भुगतान है तो कुल राशि एक बार भरें।",
+                        )}
+                      </aside>
+                    )}
+                    <label className="confirm-receipts">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={(e) => {
+                          verify(e.target.checked);
+                          warn("");
+                        }}
+                      />
+                      {t(
+                        "I received each payment separately.",
+                        "मुझे हर भुगतान अलग से मिला।",
+                      )}
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        split([]);
+                        verify(false);
+                        warn("");
+                        reviewMany(true);
+                        set({ ...data, received: "" });
+                      }}
+                    >
+                      {t("Enter one total instead", "कुल राशि एक बार भरें")}
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    {multiple && (
+                      <aside>
+                        {t(
+                          "Several amounts were mentioned. Enter the total received once. Exclude money still due.",
+                          "कई राशियाँ सुनाई दीं। केवल मिली हुई कुल राशि एक बार भरें। बकाया शामिल न करें।",
+                        )}
+                      </aside>
+                    )}
+                    {field(
+                      "received",
+                      t(
+                        "Total received, including advances (₹)",
+                        "एडवांस सहित कुल राशि (₹)",
+                      ),
+                    )}
+                    <p>
+                      {t(
+                        "Enter 0 only if you received nothing.",
+                        "कुछ नहीं मिला हो तभी 0 लिखें।",
+                      )}
+                    </p>
+                  </>
                 )}
-                <p>
-                  {t(
-                    "Enter 0 only if you received nothing.",
-                    "कुछ नहीं मिला हो तभी 0 लिखें।",
-                  )}
-                </p>
               </section>
               {error && <aside role="alert">{error}</aside>}
               <button className="pill submit-entry">

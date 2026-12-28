@@ -13,6 +13,7 @@ try {
   });
   p.setDefaultTimeout(15000);
   let mixed = false;
+  let payments = false;
   const posted = [];
   let allowed = true;
   await p.addInitScript(() => {
@@ -40,18 +41,24 @@ try {
         tts: true,
         protection: "instance",
       },
-      voice: mixed
+      voice: payments
         ? speechDraft(
-            { full: "700" },
-            "मैंने पूरे दिन और एक आधा दिन काम किया। दिहाड़ी 700 रुपये थी। आधे दिन के 350 रुपये। मुझे 2000 रुपये एडमांस मिले।",
+            {},
+            "मैंने पाँच दिन काम किया। मेरी दिहाड़ी सात सौ रुपये थी। मुझे एक हजार रुपये और पाँच सौ रुपये मिले।",
             "intake",
           )
-        : {
-            transcript:
-              "Fictional test. Full day on 4 December 2025 at 700 rupees.",
-            full: "700",
-            rows: [{ kind: "half", date: "2025-12-04" }],
-          },
+        : mixed
+          ? speechDraft(
+              { full: "700" },
+              "मैंने पूरे दिन और एक आधा दिन काम किया। दिहाड़ी 700 रुपये थी। आधे दिन के 350 रुपये। मुझे 2000 रुपये एडमांस मिले।",
+              "intake",
+            )
+          : {
+              transcript:
+                "Fictional test. Full day on 4 December 2025 at 700 rupees.",
+              full: "700",
+              rows: [{ kind: "half", date: "2025-12-04" }],
+            },
       document: { rows: [{ kind: "full", date: "2025-12-04" }] },
     };
     if (!Object.hasOwn(fixtures, action)) return route.abort();
@@ -136,6 +143,29 @@ try {
     "Mixed Hindi replay: one clarification, ₹1,850 after confirmation",
   );
   console.log("Mocked browser drafts reviewed, corrected and confirmed");
+
+  payments = true;
+  await p.reload();
+  await click("header .pill");
+  await p.evaluate(() => {
+    window.allowMic = true;
+  });
+  await click(".speak .provider button");
+  await p.getByText("Stop & review").click();
+  await p.locator(".receipts").waitFor();
+  assert.equal(await p.locator("[name=receipt0]").inputValue(), "1000");
+  assert.equal(await p.locator("[name=receipt1]").inputValue(), "500");
+  await click(".submit-entry");
+  await p.locator(".intake [role=alert]").waitFor();
+  await p.locator(".confirm-receipts input").check();
+  await click(".submit-entry");
+  await p.locator(".dates button").last().click();
+  await click(".submit-entry");
+  await p.locator(".answer").waitFor();
+  assert.match(await p.locator(".answer").innerText(), /₹2,000/);
+  console.log(
+    "Separate receipts blocked before review, confirmed balance ₹2,000",
+  );
 } finally {
   await browser.close();
 }
