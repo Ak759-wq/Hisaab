@@ -135,7 +135,7 @@ Microphone access requires HTTPS or localhost. Provider calls have a 90-second o
 
 ## Tests
 
-The automated suites use fictional data and mocked provider responses. No Sarvam key is needed. The 34 unit and integration tests cover wage calculations, missing rates, duplicate receipts, planned work, pending payments, extraction and request limits.
+The automated suites use fictional data and mocked provider responses. No Sarvam key is needed. The 62 tests cover wage calculations, missing rates, duplicate receipts, planned work, pending payments, extraction and request limits. The [voice regression suite](voice-audit.test.mjs) also checks Hinglish number words, half-day rates, elapsed time, outgoing expenses and unsupported worksite names.
 
 ```sh
 npm test

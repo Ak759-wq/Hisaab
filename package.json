@@ -4,7 +4,7 @@
   "description": "Bilingual work and wage record prototype",
   "main": "index.js",
   "scripts": {
-    "test": "node --test ledger.test.mjs provider.test.mjs",
+    "test": "node --test ledger.test.mjs provider.test.mjs voice-audit.test.mjs",
     "build": "tsc && vite build",
     "start": "node --env-file-if-exists=.env server.mjs",
     "dev": "vite",

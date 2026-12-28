@@ -104,6 +104,19 @@ export function speechDraft(raw, transcript, mode) {
       "(?:^|[^a-z])" + name + " +(?:[0-3]?[0-9]" + join + ")*" + d + more + end;
     return new RegExp(before + "|" + after).test(source) ? value : null;
   }
+  // Match whole words in either script, preserving the original display text.
+  const tokens = (s) =>
+    " " +
+    digits(s.normalize("NFC").toLowerCase())
+      .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")
+      .trim() +
+    " ";
+  const site =
+    data.site &&
+    tokens(data.site).trim() &&
+    tokens(transcript).includes(tokens(data.site))
+      ? data.site
+      : null;
   const pay = mode === "payments";
   const intake = mode === "intake";
   // Keep explicitly received money out of rates in work and setup drafts too.
@@ -127,7 +140,7 @@ export function speechDraft(raw, transcript, mode) {
           ...(fields.reviewPayments ? { reviewPayments: true } : {}),
         }
       : {}),
-    site: data.site,
+    site,
     full: fields ? fields.full : grounded(data.full),
     half: fields ? fields.half : grounded(data.half),
     rows: (intake ? dated : rows).map((r) => ({

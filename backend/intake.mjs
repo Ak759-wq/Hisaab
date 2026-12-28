@@ -16,30 +16,60 @@ export function decimalText(value) {
 const units = "शून्य एक दो तीन चार पाँच छह सात आठ नौ दस".split(" ");
 // Saaras can return Hindi in Latin script. Normalize only for evidence
 // checks, so the review screen still shows exactly what the worker said.
+const romanUnits = new Map([
+  ["ek", 1],
+  ["do", 2],
+  ["teen", 3],
+  ["chaar", 4],
+  ["char", 4],
+  ["paanch", 5],
+  ["panch", 5],
+  ["chhe", 6],
+  ["chhah", 6],
+  ["saat", 7],
+  ["aath", 8],
+  ["nau", 9],
+  ["das", 10],
+]);
 function romanHindi(text) {
-  if (!/\b(?:din|diha+[rd]i|mujhe|mujhko|rupaye|rupay|rupye)\b/.test(text))
+  if (
+    !/\b(?:din|diha+[rd]i|mujhe|mujhko|rupaye|rupay|rupye|sau|ha[zj]aa?r|nhi|nahin|nahi|mile|mila)\b/.test(
+      text,
+    )
+  )
     return text;
-  return text
-    .replace(/\b(?:paanch|panch)\b/g, "पाँच")
-    .replace(/\b(?:poore|pure) din\b/g, "पूरे दिन")
-    .replace(/\b(?:aadha|adha|aadhe|adhe) din\b/g, "आधा दिन")
-    .replace(/\bdin\b/g, "दिन")
-    .replace(/\bkiya\b/g, "किया")
-    .replace(/\bmeri\b/g, "मेरी")
-    .replace(/\bdiha+[rd]i\b/g, "दिहाड़ी")
-    .replace(/\bthi\b/g, "थी")
-    .replace(/\bkarna hai\b/g, "करना है")
-    .replace(/\bhai\b/g, "है")
-    .replace(/\b(?:mujhe|mujhko)\b/g, "मुझे")
-    .replace(/\b(?:rupaye|rupay|rupye|rupees?)\b/g, "रुपये")
-    .replace(/\badvance(?= (?:mile\b|mila\b|मिले|मिला))/g, "एडवांस")
-    .replace(/\bmile\b/g, "मिले")
-    .replace(/\bmila\b/g, "मिला")
-    .replace(/\b(?:nahi|nahin)\b/g, "नहीं")
-    .replace(/\b(?:baaki|baki)\b/g, "बाकी")
-    .replace(/\b(?:chutti|chhutti)\b/g, "छुट्टी")
-    .replace(/\bpehle\b/g, "पहले")
-    .replace(/\bbaad\b/g, "बाद");
+  return (
+    text
+      // Restrict number words such as "do" to numeric phrases.
+      .replace(
+        /\b[a-z]+(?= (?:sau|hazaar|hazar|hajaar|hajar|(?:poore |pure |aadha |adha |aadhe |adhe )?din)\b)/g,
+        (w) => String(romanUnits.get(w) ?? w),
+      )
+      .replace(/(\d) sau (?:pachas|pachaas)\b/g, "$1 सौ पचास")
+      .replace(/(\d) sau\b/g, "$1 सौ")
+      .replace(/(\d) ha[zj]aa?r\b/g, "$1 हजार")
+      .replace(/\baur\b/g, "और")
+      .replace(/\baa?dh[ae] din (?:ke|ka|ki)\b/g, "आधे दिन के")
+      .replace(/\b(?:poore|pure) din\b/g, "पूरे दिन")
+      .replace(/\b(?:aadha|adha|aadhe|adhe) din\b/g, "आधा दिन")
+      .replace(/\bdin\b/g, "दिन")
+      .replace(/\bkiya\b/g, "किया")
+      .replace(/\bmeri\b/g, "मेरी")
+      .replace(/\bdiha+[rd]i\b/g, "दिहाड़ी")
+      .replace(/\bthi\b/g, "थी")
+      .replace(/\bkarna hai\b/g, "करना है")
+      .replace(/\bhai\b/g, "है")
+      .replace(/\b(?:mujhe|mujhko)\b/g, "मुझे")
+      .replace(/\b(?:rupaye|rupay|rupye|rupees?)\b/g, "रुपये")
+      .replace(/\badvance(?= (?:mile\b|mila\b|मिले|मिला))/g, "एडवांस")
+      .replace(/\bmile\b/g, "मिले")
+      .replace(/\bmila\b/g, "मिला")
+      .replace(/\b(?:nhi|nahi|nahin)\b/g, "नहीं")
+      .replace(/\b(?:baaki|baki)\b/g, "बाकी")
+      .replace(/\b(?:chutti|chhutti)\b/g, "छुट्टी")
+      .replace(/\bpehle\b/g, "पहले")
+      .replace(/\bbaad\b/g, "बाद")
+  );
 }
 
 function words(text) {
@@ -82,7 +112,7 @@ function words(text) {
 const planned =
   /करूँगा|करूंगा|करूँगी|करूंगी|करेंगे|करना है|करने वाला|करने वाली|करना होगा|अगले|आने वाले|\b(?:will|would|planning|plan to|scheduled|karunga|karungi|karenge|agle|karna hai|tomorrow|going to|next|promised)\b/u;
 const pending =
-  /मिलने (?:हैं|है|थे|था|वाले|वाला)|मिलना|मिलेगा|मिलेंगे|बाकी|बकाया|देना है|नहीं मिले|नही मिले|\b(?:milega|milenge|milna|milne|will|promised|pending|unpaid|due|owed|expecting|not yet|to receive|haven't|never|not paid)\b/u;
+  /मिलने (?:हैं|है|थे|था|वाले|वाला)|मिलना|मिलेगा|मिलेंगे|बाकी|बकाया|देना है|नहीं मिल|नही मिल|\b(?:nhi|nahi|nahin)\b|\b(?:i|we) (?:paid|spent|gave|sent)\b|\b(?:milega|milenge|milna|milne|will|promised|pending|unpaid|due|owed|expecting|not yet|to receive|haven't|never|not paid)\b/u;
 export const futureWork = (text) => planned.test(text);
 export const pendingMoney = (text) => pending.test(text);
 
@@ -111,8 +141,9 @@ export function intakeFields(text, data, grounded) {
       " (?:per day|a day)$",
     "u",
   );
+  // A time reference qualifies the receipt, never the work count.
   const payment = new RegExp(
-    "^(?:मुझे |मुझको )?(?:(?:एडवांस|अग्रिम|अडवांस) (?:में )?)?" +
+    "^(?:[0-9]{1,4} दिन पहले )?(?:मुझे |मुझको )?(?:(?:एडवांस|अग्रिम|अडवांस) (?:में )?)?" +
       amount +
       " (?:(?:एडवांस|अग्रिम|एडमास|अडवांस) )?मिल(?:े|ा)(?: थे| हैं| था| है)?$",
     "u",
@@ -213,8 +244,11 @@ export function intakeFields(text, data, grounded) {
     parts.every((v) => Number(v) > 0)
       ? parts
       : [];
+  // "Paid" alone doesn't tell us which way money moved.
+  const incoming =
+    /मिले|मिला|प्राप्त|(?:एडवांस|अग्रिम) (?:लिया|लिए|ली)|\b(?:received|got|was paid|were paid|paid me|paid us)\b/u;
   const received =
-    many || pending.test(normalized)
+    many || pending.test(normalized) || !incoming.test(normalized)
       ? null
       : field(data.received, receiptPatterns, (s) => receivedCue.test(s));
   // A full-day count and a half-day count can coexist. Never sum multiple
