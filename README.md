@@ -1,57 +1,77 @@
 # Hisaab · हिसाब
 
-**A voice-first wage tracker for daily-wage workers, in Hindi and English.**
+**A voice-first wage tracker for daily-wage workers in Hindi and English.** Built for the Sarvam AI Hackathon.
 
-[Open Hisaab](https://hisaab-beta-livid.vercel.app/) · [Try the demo](#try-the-demo) · [Run locally](#run-locally) · [Sarvam setup](#sarvam-setup)
+[Open Hisaab](https://hisaab-beta-livid.vercel.app/) · [Try the demo](#try-the-demo) · [Sarvam models](#sarvam-models-and-services) · [Run locally](#run-locally) · [Tests](#tests)
 
-A worker remembers five full days, one half-day and a ₹2,000 advance. The attendance sheet marks one of those days absent. Hisaab helps the worker estimate the balance and find the date to check with the other record holder.
+A worker remembers five full days, a half-day and a ₹2,000 advance. The attendance sheet marks one of those days absent. How much is left to be paid, and which date should they check?
 
-Speak or type, check the draft and compare attendance side by side. The fictional demo and manual entry work without a login, database or API key.
+Hisaab lets workers speak or type their entries, check what the app understood and compare attendance side by side. **The worker confirms the facts. Hisaab calculates the balance in integer paise.** The language model never decides the amount owed.
 
 ## Try the demo
 
-1. [Open the app](https://hisaab-beta-livid.vercel.app/) and select **See how Hisaab works**. Choose **हिन्दी** to switch languages. The fictional Green Park record uses no Sarvam credits.
-2. Open **My Hisaab** and check the estimate.
+No login, API key or credits required. Choose **हिन्दी** at any time to switch languages.
 
-   | Entry | Calculation | Amount |
-   | --- | --- | ---: |
-   | Five full days | 5 × ₹700 | ₹3,500 |
-   | One half-day | 1 × ₹350 | ₹350 |
-   | Advance received | Deduct once | −₹2,000 |
-   | **Estimated balance** | **₹3,850 − ₹2,000** | **₹1,850** |
+1. [Open the app](https://hisaab-beta-livid.vercel.app/) and select **See how Hisaab works** to load the fictional Green Park record.
+2. In **My Hisaab**, check the estimate. Five days at ₹700 plus a half-day at ₹350 earn ₹3,850. Subtract the ₹2,000 advance to get **₹1,850**.
+3. Open **Compare Records**. On 4 December, the worker recorded a full day while the second record says absent. The estimated difference is **₹700**.
+4. Select **Edit** on the second record, change it to **Full day** and confirm. The discrepancy clears. The balance stays the same because the worker’s own entry did not change.
 
-3. Open **Compare Records**. On 4 December, the worker recorded a full day and the second record says absent. Select **Edit** on the second record, change it to **Full day** and confirm. The discrepancy clears. The worker’s balance stays the same because their own entry did not change.
+![Hisaab shows the worker’s full day and the second record’s absence on 4 December, with an estimated ₹700 difference and an Edit button for each source.](docs/attendance-review.png)
 
-![The fictional 4 December comparison shows Full day beside Absent, with an estimated ₹700 difference and an Edit button for each source.](docs/attendance-review.png)
+A difference is a reason to check both records. It does not establish who is correct or what is legally owed. The demo also includes matching records, an unknown half-day rate and a possible duplicate payment.
 
-The ₹700 is an estimate at the confirmed daily rate. A mismatch alone cannot establish who is correct or what is legally owed. The demo also includes matching records, a missing rate and a possible duplicate payment.
+## Sarvam models and services
 
-## From speech to a confirmed record
-
-Choose **Tell us about your work**. Tap **Enter manually** for a free walkthrough, or **Tap to speak** to record with microphone permission. Sending a recording to Sarvam requires separate approval and may use credits.
-
-> मैंने पाँच दिन काम किया। मेरी दिहाड़ी सात सौ रुपये थी। मुझे दो हजार रुपये एडवांस मिले।
->
-> I worked five days at ₹700 a day and received a ₹2,000 advance.
-
-Review the transcript and editable fields. If you only know the total, choose **No, continue with the total** and confirm. The expected balance is **5 × ₹700 − ₹2,000 = ₹1,500**.
-
-- **Missing details.** If a recording mentions full days but drops the count, the review screen asks how many. Leave unknown rates blank. Enter zero for money received only if you received nothing.
-- **Dates.** Totals are enough for a balance. Attendance comparison requires dates including the year. In **My Work**, edit an undated total and choose **Replace total with dates** to avoid counting the same work twice.
-- **Payments.** Check each receipt in a voice draft and confirm that the payments are separate, or enter a single total. Leave promised payments out of the amount received. Add only later payments. Hisaab flags equal amounts on the same date or when either date is unknown. Confirm a repeat only if it was a separate payment.
-- **Rates.** One record covers one worksite. A changed rate applies to every day of that type. Hisaab never derives a half-day rate by dividing the full-day rate.
-
-## How Sarvam fits in
-
-| Stage | Responsibility | Verification |
+| Sarvam model or service | What it does in Hisaab | Server route |
 | --- | --- | --- |
-| Speech | Saaras v4 transcribes the approved recording. | Tested live with fictional Hindi audio. |
-| Extraction | Sarvam 105B proposes work details. The backend checks them against the transcript. | Live tests covered mixed workdays and separate ₹1,000 and ₹500 payments. Missing counts still require review. |
-| Review and calculation | The worker corrects and confirms the draft. Hisaab calculates earnings and subtracts receipts in integer paise. | Tested in English and Hindi. |
-| Attendance upload | Optional Document AI extracts an editable attendance draft from an image or single-page PDF. | Tested live with one fictional three-row PDF. All dates and attendance types matched. |
-| Spoken summary | Optional text-to-speech reads confirmed totals when requested. | Tested live with a Hindi wage summary. The returned audio played to completion in Chromium. |
+| **Saaras v4** · `saaras:v4` | Transcribes a Hindi or English recording after the worker approves sending it. | `POST /api/voice` |
+| **Sarvam 105B** · `sarvam-105b` | Extracts candidate dates, full and half-days, rates and receipts from the transcript. Hisaab checks the draft against the words spoken. | `POST /api/voice` |
+| **Sarvam Document AI** · Extract, basic mode | Turns an attendance photo or single-page PDF into editable dates and attendance entries. The worker reviews them before comparison. | `POST /api/document` |
+| **Bulbul** · Sarvam text-to-speech | Reads the confirmed earnings, receipts and estimated balance when the worker selects **Listen to my hisaab**. | `POST /api/tts` |
 
-**Why the review step matters.** In a mixed-day test, the transcript omitted the word “five.” Replaying it after the fix recovered one half-day, the ₹700 and ₹350 rates, and ₹2,000 received. The worker still had to enter the missing five full days. Confirming those entries produced ₹1,850.
+Document AI uses the [documented default model](https://docs.sarvam.ai/doc-ai/extract/configuration.md), `sarvam-vision-v1`. The request sets `mode=basic` and leaves the model unpinned. The speech synthesis version and speaker are configured on the server.
+
+### What happens when speech recognition misses a number?
+
+In one Hindi test, the recording said **“पाँच पूरे दिन”** (five full days). The transcript said **“पूरे दिन”** (full days). The missing word represented ₹3,500 of work at the stated rate.
+
+Replaying the transcript after the fix recovered one half-day, the ₹700 and ₹350 rates, and ₹2,000 received. Hisaab left the full-day count blank and asked **“आपने कितने पूरे दिन काम किया?”** Once the worker entered five and confirmed, the estimate was ₹1,850.
+
+## Walk through a voice entry
+
+Choose **Tell us about your work**. Select **Enter manually** to try this example without credits. For live speech, switch to Hindi, select **Tap to speak**, allow microphone access and say the following.
+
+> मैंने पाँच दिन काम किया। मेरी दिहाड़ी सात सौ रुपये थी। मुझे एक हजार रुपये और पाँच सौ रुपये मिले।
+>
+> I worked five days at ₹700 a day. I received two payments of ₹1,000 and ₹500.
+
+Stop recording and approve processing. Review the transcript and check that the two payments were separate. If you only know the total days, choose **No, continue with the total**. Confirm the draft to calculate the balance.
+
+| Confirmed entry | Calculation | Amount |
+| --- | --- | ---: |
+| Work | 5 × ₹700 | ₹3,500 |
+| Money received | ₹1,000 + ₹500 | −₹1,500 |
+| **Estimated balance** | **₹3,500 − ₹1,500** | **₹2,000** |
+
+### Live test results
+
+These examples used fictional data. Open the files below to review the results without calling Sarvam.
+
+| Test | Observed result |
+| --- | --- |
+| Hindi voice entry | A 7.1-second synthetic recording returned five days, ₹700 per day and both payments separately. Replaying the response in the browser produced ₹2,000 after confirmation. |
+| [Attendance sheet · PDF](docs/attendance-sheet.pdf) | Document AI extracted all three entries correctly. It read 3 December 2025 as full, 4 December as absent and 5 December as half. |
+| [Hindi spoken summary · WAV](docs/hindi-summary.wav) | The returned 8.56-second recording played to completion in Chromium. The summary used ₹3,500 earned, ₹1,500 received and ₹2,000 remaining. |
+
+The three checks used six provider requests in total. Voice used two, Document AI used three including one status check, and speech synthesis used one. Exact credit usage was unavailable. Transcription accuracy can vary with the speaker, audio quality and phrasing.
+
+### Keeping the estimate accurate
+
+- **Workdays.** Check completed work separately from planned shifts and leave. Correct any missing or misheard counts before confirming.
+- **Dates.** Totals are enough for a balance. Comparison requires dates including the year. In **My Work**, edit an undated total and choose **Replace total with dates** to avoid counting the same work twice.
+- **Payments.** Include only money already received. Review separate receipts or enter one total. Hisaab flags equal payments when the dates match or either date is unknown.
+- **Rates.** One record covers one worksite. Rate changes apply to every day of that type. Hisaab leaves unknown rates blank and never assumes a half-day pays half the daily rate.
 
 ## Saving and sharing
 
@@ -63,6 +83,8 @@ Review the transcript and editable fields. If you only know the total, choose **
 The saved record includes confirmed entries, notes and the worksite label. It excludes API keys, recordings, transcripts and document files. Deleting a record does not remove downloaded copies, browser history or messages already shared.
 
 ## Run locally
+
+The frontend uses React, TypeScript, Tailwind CSS and Vite. Express serves the same API handler locally that Vercel runs in production. Manual entry and the fictional demo work without a database or provider credentials.
 
 Use Node.js 24 and npm.
 
@@ -113,7 +135,7 @@ Microphone access requires HTTPS or localhost. Provider calls have a 90-second o
 
 ## Tests
 
-The automated suites use fictional data and intercepted provider responses. They need no Sarvam key.
+The automated suites use fictional data and mocked provider responses. No Sarvam key is needed. The 34 unit and integration tests cover wage calculations, missing rates, duplicate receipts, planned work, pending payments, extraction and request limits.
 
 ```sh
 npm test
