@@ -120,13 +120,20 @@ const unclearMoney =
 const pending =
   /मिलने (?:हैं|है|थे|था|वाले|वाला)|मिलना|मिलेगा|मिलेंगे|बाकी|बकाया|देना है|नहीं मिल|नही मिल|\b(?:nhi|nahi|nahin)\b|\b(?:i|we) (?:paid|spent|gave|sent)\b|\b(?:milega|milenge|milna|milne|will|promised|pending|unpaid|due|owed|expecting|not yet|to receive|haven't|never|not paid)\b/u;
 export const futureWork = (text) => planned.test(text);
-export const pendingMoney = (text) =>
-  pending.test(text) || unclearMoney.test(text);
+// Corrections may mention both amounts. Neither is a separate receipt.
+const correction =
+  /\b(?:sorry|i mean|correction|make that|rather than|no[ ,]+(?:only )?₹?\d+)\b|मेरा मतलब|माफ़? कीजिए|असल में|नहीं[, ]+₹?\d/u;
+const needsReview = (text) =>
+  unclearMoney.test(text) ||
+  correction.test(text) ||
+  /अभी तक [^।.!?]{0,60}इस महीने ही मिले/u.test(text);
+export const pendingMoney = (text) => pending.test(text) || needsReview(text);
 
 export function intakeFields(text, data, grounded) {
   const normalized = words(text.replace(/[ \t]+/g, " ").replace(/₹\s*/g, "₹"))
     .replace(/(\d)\s*\/\s*day\b/g, "$1 per day")
     .replace(/(\d)\s*\/\s*दिन/gu, "$1 प्रति दिन")
+    .replace(/डेली (?:रेट|वेज)/gu, "दैनिक दर")
     .replace(/(?:मेरी |मेरा )?दैनिक (?=₹?\d+(?: रुपये)? (?:थी|है))/gu, "दैनिक दर ")
     .replace(
       /\b(\d{1,4}) (?:days? and a half\b|and a half days?\b)/g,
@@ -158,9 +165,9 @@ export function intakeFields(text, data, grounded) {
     .map((s) => s.trim());
   const amount = String.raw`₹?(\d{1,8}(?:\.\d{1,2})?)(?: (?:रुपये|रुपए|रुपया|रु|rupees?))?`;
   const dayRate = new RegExp(
-    "^(?:मेरी |मेरा |my )?(?:दिहाड़ी|दिहाडी|दैनिक मजदूरी|दैनिक दर|मज़दूरी|मजदूरी|daily (?:rate|wage))(?: थी| है| is| was|:)? " +
+    "^(?:मेरी |मेरा |mera |meri |my )?(?:दिहाड़ी|दिहाडी|दैनिक मजदूरी|दैनिक दर|मज़दूरी|मजदूरी|daily (?:rate|wage))(?: थी| है| is| was|:)? " +
       amount +
-      "(?: थी| है| रुपये प्रतिदिन)?$",
+      "(?: थी| था| है| tha| thi| hai| रुपये प्रतिदिन)?$",
     "u",
   );
   const perDay = new RegExp(
@@ -208,10 +215,20 @@ export function intakeFields(text, data, grounded) {
     /दिहाड़ी|दिहाडी|मजदूरी|मज़दूरी|रोज|प्रतिदिन|प्रति दिन|daily |per day|a day|full[- ]day rate|दैनिक दर/u;
   const uncertain =
     /नहीं|नही|बाकी|बकाया|मिलेंगे|मिलना|\b(?:not|never|unpaid|pending|owed|didn't)\b/u;
+  // A correction immediately after a rate or count invalidates that
+  // clause, while a later corrected payment leaves the work intact.
+  const revised = new Set();
+  let previous = "";
+  for (const clause of sentences) {
+    if (!clause) continue;
+    if (previous && clause.search(correction) === 0) revised.add(previous);
+    previous = clause;
+  }
   function field(candidate, patterns, role) {
     const mentions = sentences.filter(role);
     if (mentions.length !== 1 || uncertain.test(mentions[0])) return null;
     const clause = mentions[0];
+    if (revised.has(clause) || correction.test(clause)) return null;
     for (const pattern of patterns) {
       const match = clause.match(pattern);
       if (match)
@@ -317,6 +334,8 @@ export function intakeFields(text, data, grounded) {
     );
     if (worked.length !== 1 || uncertain.test(worked[0].s)) return null;
     const statement = worked[0];
+    if (revised.has(statement.s.trim()) || correction.test(statement.s))
+      return null;
     if (/\bper \d+ (?:full |half )?days?\b/.test(statement.s)) return null;
     const n = statement.n;
     return n > 0 && (candidate == null || candidate === n) ? n : null;
@@ -338,17 +357,22 @@ export function intakeFields(text, data, grounded) {
     half: field(data.half, [halfRate, perHalf], (s) => halfCue.test(s)),
     received,
     receipts,
-    reviewPayments: many && !receipts.length,
-    ambiguousPayment:
-      !received && !receipts.length && unclearMoney.test(normalized),
+    reviewPayments: many && !receipts.length && !correction.test(normalized),
+    ambiguousPayment: !received && !receipts.length && needsReview(normalized),
     // "More" might be a difference, not a receipt. Never deduct this suggestion.
     paymentQuestion:
-      !many &&
+      (!pending.test(normalized) &&
+      sentences.filter((s) => receivedCue.test(s)).length === 1
+        ? normalized.match(
+            /\bi (?:received|got) ₹?\d{1,8}(?: rupees?)?[., ]+(?:sorry|i mean|make that)[, ]+(?:only )?₹?(\d{1,8})(?: rupees?)?[.! ]*$/u,
+          )?.[1]
+        : undefined) ??
+      (!many &&
       !received &&
       sentences.filter((s) => receivedCue.test(s)).length === 1
         ? sentences
             .find((s) => receivedCue.test(s))
             ?.match(/^मुझे ₹?(\d{1,8}) रुपये अधिक मिले$/u)?.[1]
-        : undefined,
+        : undefined),
   };
 }

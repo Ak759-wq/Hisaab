@@ -234,3 +234,76 @@ test("An earlier payment does not erase fractional work totals", () => {
   );
   assert.deepEqual([d.fullDays, d.halfDays], [5, 1]);
 });
+
+test("spoken correction requires confirmation even when the model picked the first receipt", () => {
+  const transcript =
+    "I worked 4 days. My daily rate was 800 rupees. I received 500. Sorry, only 300 rupees.";
+  for (const received of ["500", "300", null]) {
+    const d = speechDraft({ received }, transcript, "intake");
+    assert.deepEqual(
+      [d.fullDays, d.full, d.received, d.paymentQuestion, d.ambiguousPayment],
+      [4, "800", null, "300", true],
+    );
+    assert.equal(d.receipts, undefined);
+  }
+});
+for (const transcript of [
+  "I received 500 rupees, I mean 300 rupees.",
+  "मुझे ₹500 मिले, मेरा मतलब ₹300 मिले।",
+  "मुझे अभी तक ₹1000 इस महीने ही मिले।",
+  "मुझे ₹1000 एडवांस नहीं मिले।",
+]) {
+  test("no deduction from ambiguous voice input " + transcript, () => {
+    const amount = transcript.includes("1000") ? "1000" : "500";
+    const raw = { received: amount, rows: [{ amount, kind: "advance" }] };
+    const d = speechDraft(raw, transcript, "intake");
+    assert.equal(d.received, null);
+    assert.equal(d.receipts, undefined);
+    assert.equal(speechDraft(raw, transcript, "payments").rows[0].amount, null);
+  });
+}
+test("Hindi daily rate loanword is separate from an advance", () => {
+  const d = speechDraft(
+    {},
+    "मैंने 4 दिन काम किया। डेली रेट ₹800 था। मुझे ₹1000 एडवांस मिले।",
+    "intake",
+  );
+  assert.deepEqual(
+    [d.fullDays, d.full, d.received, d.reviewPayments],
+    [4, "800", "1000", undefined],
+  );
+});
+test("a date within a spoken aggregate stays available for review", () => {
+  const d = speechDraft(
+    { rows: [{ date: "2025-12-04", kind: "full" }] },
+    "I worked 5 days, including December 4, 2025. My daily rate was 700 rupees. I received 1000 rupees.",
+    "intake",
+  );
+  assert.deepEqual(
+    [d.fullDays, d.rows.length, d.rows[0].date, d.full, d.received],
+    [5, 1, "2025-12-04", "700", "1000"],
+  );
+});
+test("a correction can also retract the rate or count", () => {
+  assert.equal(
+    speechDraft(
+      { full: "700" },
+      "My daily rate was 700. Sorry, only 600 rupees.",
+      "intake",
+    ).full,
+    null,
+  );
+  assert.equal(
+    speechDraft({ fullDays: 5 }, "I worked 5 days. Sorry, only 3.", "intake")
+      .fullDays,
+    null,
+  );
+  assert.equal(
+    speechDraft(
+      { received: "500" },
+      "I received 500. No, 300 rupees.",
+      "intake",
+    ).received,
+    null,
+  );
+});
