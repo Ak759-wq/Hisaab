@@ -42,7 +42,7 @@ for (const hi of [false, true]) {
   const check = async (txt) =>
     assert.ok((await p.locator("body").innerText()).includes(txt), txt);
   await p.goto(process.env.APP_URL || "http://localhost:3000");
-  if (hi) await click(".language");
+  if (hi) await p.locator(".language select").selectOption("hi");
   for (const title of hi
     ? ["खेती", "कपड़ा उद्योग", "निर्माण कार्य"]
     : ["Agriculture", "Textiles", "Construction"]) {
@@ -93,7 +93,7 @@ for (const hi of [false, true]) {
   await check("₹1,150");
   assert.deepEqual(calls, []);
   await p.reload();
-  if (hi) await click(".language");
+  if (hi) await p.locator(".language select").selectOption("hi");
   await p.locator(".pitch .pill").focus();
   await p.keyboard.press("Enter");
   await p.locator(".speak button:disabled").waitFor();

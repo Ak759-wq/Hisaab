@@ -58,7 +58,7 @@ try {
   assert.equal(await field("received").inputValue(), "1000");
   assert.equal(await field("site").inputValue(), "");
   assert.equal(await p.locator(".voice-check").count(), 0);
-  assert.equal(await p.locator("select").inputValue(), "");
+  assert.equal(await p.locator(".intake select").inputValue(), "");
   const today = await p.evaluate(() => new Date().toLocaleDateString("sv-SE"));
   assert.equal(await p.locator("[type=date]").inputValue(), today);
   assert.equal(await p.locator(".answer").count(), 0);

@@ -125,7 +125,7 @@ export default function Workspace({
     uploaded = t("Uploaded record", "अपलोड किया रिकॉर्ड");
   const date = (s: string) =>
     s
-      ? new Date(s + "T00:00:00").toLocaleDateString(hi ? "hi-IN" : "en-IN", {
+      ? new Date(s + "T00:00:00").toLocaleDateString(t.locale, {
           day: "numeric",
           month: "short",
           year: "numeric",
@@ -457,29 +457,34 @@ export default function Workspace({
           "No payments recorded. Add a payment or advance to reduce your balance.",
           "कोई भुगतान दर्ज नहीं है। भुगतान या एडवांस जोड़ने पर शेष कम हो जाएगा।",
         )
-      : t(
-          "You recorded " +
-            money(v.earned) +
-            " of work and " +
-            money(v.paid) +
-            " received. Your estimated balance is " +
-            money(v.balance) +
-            ".",
-          "आपकी दर्ज कमाई " +
-            money(v.earned) +
-            " है और आपको " +
-            money(v.paid) +
-            " मिले। अनुमानित शेष " +
-            money(v.balance) +
-            " है।",
-        )
+      : !["en-IN", "hi-IN"].includes(t.locale)
+        ? lines
+            .slice(2, 4)
+            .map(([label, value]) => label + " " + value)
+            .join(" · ")
+        : t(
+            "You recorded " +
+              money(v.earned) +
+              " of work and " +
+              money(v.paid) +
+              " received. Your estimated balance is " +
+              money(v.balance) +
+              ".",
+            "आपकी दर्ज कमाई " +
+              money(v.earned) +
+              " है और आपको " +
+              money(v.paid) +
+              " मिले। अनुमानित शेष " +
+              money(v.balance) +
+              " है।",
+          )
     : t("To calculate your balance, check ", "शेष निकालने के लिए जाँचें · ") +
       missing +
       ".";
   const next = [1, 2, 3, 2][tab];
   const samples = t("Simulated transcript", "काल्पनिक आवाज़ का पाठ");
   const fullDate = (s: string) =>
-    new Date(s + "T00:00:00").toLocaleDateString(hi ? "hi-IN" : "en-IN", {
+    new Date(s + "T00:00:00").toLocaleDateString(t.locale, {
       day: "numeric",
       month: "long",
       year: "numeric",
@@ -678,7 +683,9 @@ export default function Workspace({
               <>
                 <button
                   className="remember"
-                  onClick={() => (skip ? skipSave(false) : device.save(hi))}
+                  onClick={() =>
+                    skip ? skipSave(false) : device.save(t.locale.slice(0, 2))
+                  }
                 >
                   {skip
                     ? t("Review saving options", "सहेजने के विकल्प देखें")
@@ -742,7 +749,7 @@ export default function Workspace({
             </details>
             {!mode && ready && (
               <Provider
-                key={JSON.stringify(totals) + hi}
+                key={JSON.stringify(totals) + t.locale}
                 summary={totals}
                 context="total"
                 t={t}
@@ -837,7 +844,7 @@ export default function Workspace({
                 )}
               {!demo && !mode && (tab === 0 || tab === 3) && (
                 <Provider
-                  key={tab + "-" + scenario + "-" + hi}
+                  key={tab + "-" + scenario + "-" + t.locale}
                   context={list}
                   scan={tab === 3}
                   t={t}
@@ -847,7 +854,7 @@ export default function Workspace({
               )}
               {!demo && ready && tab === 2 && !mode && (
                 <Provider
-                  key={JSON.stringify(totals) + hi}
+                  key={JSON.stringify(totals) + t.locale}
                   summary={totals}
                   context="total"
                   t={t}

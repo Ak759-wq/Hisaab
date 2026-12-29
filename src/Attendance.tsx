@@ -103,7 +103,7 @@ export function Attendance({
   const rows = dated.filter((r) => r.date.startsWith(month || ""));
   const selected = rows.find((r) => r.date === focus) ?? rows.at(-1);
   const date = (iso: string) => new Date(iso + "T12:00:00");
-  const locale = hi ? "hi-IN" : "en-IN";
+  const locale = t.locale;
   const first = month ? date(month + "-01") : null;
   const amount = total({ ...book, work: rows });
   if (!work.length) return null;
@@ -179,11 +179,13 @@ export function Attendance({
             </button>
           </div>
           <div className="day-grid">
-            {(hi ? "सो मं बु गु शु श र" : "Mo Tu We Th Fr Sa Su")
-              .split(" ")
-              .map((d) => (
-                <small key={d}>{d}</small>
-              ))}
+            {Array.from({ length: 7 }, (_, i) =>
+              new Date(2024, 0, i + 1).toLocaleDateString(locale, {
+                weekday: "short",
+              }),
+            ).map((d, i) => (
+              <small key={i}>{d}</small>
+            ))}
             {Array.from(
               {
                 length: new Date(

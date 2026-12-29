@@ -1,6 +1,8 @@
 // Read only explicit statements. Keep the original transcript for the review screen.
 export function digits(text) {
-  return text.replace(/[०-९]/g, (d) => String(d.charCodeAt(0) - 2406));
+  return text.replace(/[०-९೦-೯௦-௯౦-౯൦-൯]/g, (d) =>
+    String((d.charCodeAt(0) % 128) - 102),
+  );
 }
 export function decimalText(value) {
   if (typeof value === "number") return String(value);

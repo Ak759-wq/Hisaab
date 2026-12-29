@@ -448,7 +448,7 @@ export default function Intake({
                 )}
               </p>
               <Provider
-                key={String(hi)}
+                key={t.locale}
                 context="intake"
                 hi={hi}
                 t={t}
@@ -518,7 +518,7 @@ export default function Intake({
                 <div className="today-choice">
                   <strong>
                     {new Date(rows[0].date + "T12:00:00").toLocaleDateString(
-                      hi ? "hi-IN" : "en-IN",
+                      t.locale,
                       { dateStyle: "medium" },
                     )}{" "}
                     · {t("How long did you work?", "कितना काम किया?")}
@@ -865,10 +865,9 @@ export default function Intake({
                               warn("");
                             }}
                           >
-                            {t(
-                              "I confirm my total received was ₹" + suggestion,
-                              "मुझे कुल ₹" + suggestion + " मिले",
-                            )}
+                            {t("I confirm my total received was ₹", "मुझे कुल ₹")}
+                            {suggestion}
+                            {hi ? " मिले" : ""}
                           </button>
                         )}
                       </aside>

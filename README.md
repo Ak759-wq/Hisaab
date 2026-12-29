@@ -1,7 +1,7 @@
 <h1 align="center"><img src="docs/mark.svg" width="44" alt=""> Hisaab · हिसाब</h1>
 
 <p align="center">
-  A Hindi and English wage tracker for daily-wage workers. Record work by voice, keep track of advances and check attendance against a second record.
+  A six-language wage tracker for daily-wage workers. Record work by voice, keep track of advances and check attendance against a second record.
 </p>
 
 <p align="center">
@@ -76,7 +76,7 @@ Check each amount against what actually happened. If a worker says “I received
 
 ## Hisaab on mobile
 
-Select **हिन्दी** to continue in Hindi. The same record stays open when you change languages. In the Green Park example, tap the highlighted date in the balance view to inspect the attendance difference.
+Use the header to choose **English**, **हिन्दी**, **ಕನ್ನಡ**, **தமிழ்**, **తెలుగు** or **മലയാളം**. The app bundles these translations and remembers your language with a saved record. The same record stays open when you change languages. In the Green Park example, tap the highlighted date in the balance view to inspect the attendance difference.
 
 | मेरा हिसाब · Wage breakdown | रिकॉर्ड मिलाएँ · Attendance check |
 | :---: | :---: |
@@ -98,7 +98,7 @@ Built for the Sarvam AI Hackathon, Hisaab uses Sarvam for speech, language and d
 
 | Service | Role in Hisaab | Server route |
 | :--- | :--- | :--- |
-| **Saaras v4** (`saaras:v4`) | Transcribes a submitted recording in Hindi or English. | `POST /api/voice` |
+| **Saaras v4** (`saaras:v4`) | Requests transcription in the selected language. | `POST /api/voice` |
 | **Sarvam 105B** (`sarvam-105b`) | Extracts proposed work dates, full and half-days, wage rates and payments from the transcript. | `POST /api/voice` |
 | **Sarvam Document AI** | Reads attendance from a JPG, PNG or single-page PDF. The worker can correct the extracted rows before comparison. | `POST /api/document` |
 | **Bulbul** | Reads a short summary of confirmed earnings, payments and balance when the worker selects **Listen to my hisaab**. | `POST /api/tts` |
@@ -165,4 +165,8 @@ The React and TypeScript interface uses Tailwind CSS and Vite. Express serves th
 
 Run `npm test` for ledger, provider and [voice regression tests](voice-audit.test.mjs). These use fictional inputs and mocked provider responses. Run `npm run build` for the TypeScript check and production bundle.
 
-With the local server running, use `npm run test:browser` for the English and Hindi journeys and `node mock.browser.mjs` for simulated provider flows. See the [developer guide](docs/development.md#tests) for Chromium setup and test options.
+With the local server running, use `npm run test:browser` for the English and Hindi journeys, `node regional.browser.mjs` for Kannada, Tamil, Telugu and Malayalam, and `node mock.browser.mjs` for simulated provider flows. See the [developer guide](docs/development.md#tests) for Chromium setup and test options.
+
+### Language support
+
+The four additional translations are machine-assisted drafts. Native-speaker review is welcome, especially for wage and payment terminology. The language selector also sets the requested speech and document language. The regional browser tests use mocked provider responses, so they verify the application workflow without measuring live recognition quality or model availability. Use explicit dates, amounts and rates, and review each entry before confirming.

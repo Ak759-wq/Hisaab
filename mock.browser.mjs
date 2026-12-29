@@ -128,7 +128,7 @@ try {
   mixed = true;
   await p.reload({ waitUntil: "domcontentloaded" });
   await p.setViewportSize({ width: 390, height: 850 });
-  await click(".language");
+  await p.locator(".language select").selectOption("hi");
   await click(".pitch .pill");
   await p.evaluate(() => {
     window.allowMic = true;

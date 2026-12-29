@@ -106,7 +106,7 @@ export default function Provider({
       mic.current?.stream.getTracks().forEach((x) => x.stop());
     };
   }, []);
-  const language = hi ? "hi-IN" : "en-IN";
+  const language = t.locale;
   const manual = summary
     ? t("Your written summary is still available.", "लिखित सारांश उपलब्ध है।")
     : t("You can enter details manually.", "जानकारी खुद भर सकते हैं।");

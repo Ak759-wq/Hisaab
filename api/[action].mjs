@@ -1,3 +1,4 @@
+import { regionalHints } from "../backend/regional.mjs";
 import { fieldValue, fieldTypes } from "../backend/fields.mjs";
 import { validateUpload } from "../backend/uploads.mjs";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -186,7 +187,11 @@ async function handle(request, usage) {
       terms.push("एडवांस", "advance", "अग्रिम", "बकाया", "payment");
     if (["intake", "work", "setup"].includes(purposeName))
       terms.push("दिहाड़ी", "मज़दूरी", "daily rate", "half day", "हाज़िरी");
-    if (terms.length) form.append("keyterms", JSON.stringify(terms));
+    if (terms.length)
+      form.append(
+        "keyterms",
+        JSON.stringify(regionalHints(language.data) ?? terms),
+      );
     intake = purpose.data === "intake";
     transcript = z
       .string()

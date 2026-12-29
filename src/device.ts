@@ -15,6 +15,7 @@ const row = z.object({
 });
 const schema = z.object({
   hi: z.boolean(),
+  language: z.enum(["en", "hi", "kn", "ta", "te", "ml"]).optional(),
   book: z.object({
     confirmed: z.literal(true),
     noPayment: z.boolean().optional(),
@@ -58,13 +59,17 @@ export function useDevice() {
     window.addEventListener("storage", changed);
     return () => window.removeEventListener("storage", changed);
   }, []);
-  function write(book: Book | null, hi: boolean) {
+  function write(book: Book | null, language: string) {
     try {
       if (localStorage.getItem(key) !== snapshot) {
         fail(true);
         return false;
       }
-      const next = book ? JSON.stringify(schema.parse({ book, hi })) : null;
+      const next = book
+        ? JSON.stringify(
+            schema.parse({ book, hi: language === "hi", language }),
+          )
+        : null;
       if (next) localStorage.setItem(key, next);
       else localStorage.removeItem(key);
       sync(next);
@@ -76,20 +81,24 @@ export function useDevice() {
     }
   }
   return {
-    initialHi: initial && "hi" in initial ? initial.hi : false,
+    initialLanguage:
+      initial && "hi" in initial
+        ? (initial.language ?? (initial.hi ? "hi" : "en"))
+        : "en",
     personal,
     saved: !!snapshot && !failed,
     failed,
     stored: snapshot !== null,
-    setPersonal(book: Book | null, hi: boolean) {
+    setPersonal(book: Book | null, language: string) {
       if (snapshot !== null && (!failed || !book)) {
-        const ok = write(book, hi);
+        const ok = write(book, language);
         if (!book && !ok) return false;
       }
       update(book);
       return true;
     },
-    save: (hi: boolean) => personal?.confirmed && write(personal, hi),
-    remove: () => write(null, false),
+    save: (language: string) =>
+      personal?.confirmed && write(personal, language),
+    remove: () => write(null, "en"),
   };
 }

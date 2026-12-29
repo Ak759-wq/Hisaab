@@ -1,3 +1,4 @@
+import { regionalField } from "./regional.mjs";
 import { digits, words, pendingMoney } from "./intake.mjs";
 import { months } from "./validation.mjs";
 import { z } from "zod";
@@ -42,7 +43,9 @@ export function fieldValue(field, transcript) {
     .replace(/[।.!]+$/u, "")
     .trim();
   if (field === "text") return clean || null;
-  const s = words(digits(clean.toLowerCase())).replace(/\s+/g, " ").trim();
+  const s = words(regionalField(digits(clean.toLowerCase())))
+    .replace(/\s+/g, " ")
+    .trim();
   if (field === "date") return parseDate(s);
   if (field === "kind") {
     const types = {

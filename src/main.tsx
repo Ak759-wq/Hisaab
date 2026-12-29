@@ -1,3 +1,7 @@
+import "@fontsource-variable/noto-sans-kannada";
+import "@fontsource-variable/noto-sans-tamil";
+import "@fontsource-variable/noto-sans-telugu";
+import "@fontsource-variable/noto-sans-malayalam";
 import { useDevice } from "./device";
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -32,20 +36,37 @@ import Intake from "./Intake";
 import "./journey.css";
 import Workspace from "./Workspace";
 import { demo, empty, type Book } from "./ledger";
-export type T = (en: string, hi: string) => string;
+import kn from "./locales/kn.json";
+import ta from "./locales/ta.json";
+import te from "./locales/te.json";
+import ml from "./locales/ml.json";
+const names = {
+  en: "English",
+  hi: "हिन्दी",
+  kn: "ಕನ್ನಡ",
+  ta: "தமிழ்",
+  te: "తెలుగు",
+  ml: "മലയാളം",
+};
+const messages: Record<string, Record<string, string>> = { kn, ta, te, ml };
+export type T = ((en: string, hi: string) => string) & { locale: string };
 function App() {
   const device = useDevice();
-  const [hi, toggle] = useState(device.initialHi),
+  const [language, toggle] = useState(device.initialLanguage),
+    hi = language === "hi",
     [example, setExample] = useState<Book | null>(null),
     [home, show] = useState(!device.personal),
     [scenario, choose] = useState(-1);
   const book = scenario < 0 ? device.personal : example;
   const set = (next: Book) =>
-    scenario < 0 ? device.setPersonal(next, hi) : setExample(next);
-  const t: T = (a, b) => (hi ? b : a);
+    scenario < 0 ? device.setPersonal(next, language) : setExample(next);
+  const t: T = Object.assign(
+    (a: string, b: string) => (hi ? b : (messages[language]?.[a] ?? a)),
+    { locale: language + "-IN" },
+  );
   useEffect(() => {
-    document.documentElement.lang = hi ? "hi" : "en";
-  }, [hi]);
+    document.documentElement.lang = language;
+  }, [language]);
   useEffect(() => {
     if (!device.personal?.confirmed || device.saved) return;
     function warn(event: BeforeUnloadEvent) {
@@ -72,7 +93,7 @@ function App() {
     )
       return;
     if (i >= 0) setExample(demo(i));
-    else if (!device.personal) device.setPersonal(empty(), hi);
+    else if (!device.personal) device.setPersonal(empty(), language);
     choose(i);
     go(false);
   }
@@ -114,10 +135,21 @@ function App() {
     </button>
   );
   const lang = (
-    <button className="language" onClick={() => toggle(!hi)}>
-      <Globe2 size={19} />
-      {hi ? "English" : "हिन्दी"}
-    </button>
+    <label className="language">
+      <Globe2 size={18} aria-hidden />
+      <select
+        aria-label={t("Language", "भाषा")}
+        value={language}
+        onChange={(e) => toggle(e.target.value as keyof typeof names)}
+      >
+        {Object.entries(names).map(([code, name]) => (
+          <option key={code} value={code} lang={code}>
+            {name}
+          </option>
+        ))}
+      </select>
+      <ChevronDown size={14} aria-hidden />
+    </label>
   );
   const how = t("How it works", "कैसे काम करता है"),
     preview = t("Sample record", "नमूना रिकॉर्ड"),
@@ -136,7 +168,7 @@ function App() {
           window.scrollTo(0, 0);
         }}
         back={() => {
-          device.setPersonal(null, hi);
+          device.setPersonal(null, language);
           go(true);
         }}
       />
@@ -148,7 +180,7 @@ function App() {
         {...{ book, set, t, hi, scenario, start, logo, lang }}
         clear={() => {
           if (scenario >= 0) setExample(null);
-          else if (!device.setPersonal(null, hi)) return;
+          else if (!device.setPersonal(null, language)) return;
           choose(-1);
           go(true);
         }}

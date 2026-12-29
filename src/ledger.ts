@@ -44,7 +44,9 @@ export function demo(i = 0): Book {
   };
 }
 export function normalizeDigits(text: string) {
-  return text.replace(/[०-९]/g, (d) => String(d.charCodeAt(0) - 2406));
+  return text.replace(/[०-९೦-೯௦-௯౦-౯൦-൯]/g, (d) =>
+    String((d.charCodeAt(0) % 128) - 102),
+  );
 }
 export function paise(raw: string) {
   if (!/^\d{1,8}(\.\d{1,2})?$/.test(raw)) return null;

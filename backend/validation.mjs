@@ -1,3 +1,4 @@
+import { regionalEvidence, regionalNarration } from "./regional.mjs";
 import {
   digits,
   decimalText,
@@ -11,7 +12,14 @@ export function joinAudio(parts) {
   const encoded = z.array(z.string().min(1)).min(1).parse(parts).join("");
   return z.base64().min(4).parse(encoded);
 }
-export const lang = z.enum(["en-IN", "hi-IN"]);
+export const lang = z.enum([
+  "en-IN",
+  "hi-IN",
+  "kn-IN",
+  "ta-IN",
+  "te-IN",
+  "ml-IN",
+]);
 export const context = z.enum([
   "work",
   "setup",
@@ -67,13 +75,22 @@ export const months = [
   "oct(?:ober)?|अक्टूबर",
   "nov(?:ember)?|नवंबर|नवम्बर",
   "dec(?:ember)?|दिसंबर|दिसम्बर",
-];
+].map((pattern, index) =>
+  [
+    pattern,
+    ...["kn", "ta", "te", "ml"].map((locale) =>
+      new Date(2024, index, 1).toLocaleString(locale, { month: "long" }),
+    ),
+  ].join("|"),
+);
 // Only prefill numeric candidates supported by the recognized text.
 // Ambiguous dates and unrecognized number words require manual completion.
 export function speechDraft(raw, transcript, mode) {
   const data = draft.parse(raw);
   const source = digits(transcript.toLowerCase());
-  const numbers = source.replace(/(\d),(?=\d{3}(?:\D|$))/g, "$1");
+  const numbers = regionalEvidence(
+    source.replace(/(\d),(?=\d{3}(?:\D|$))/g, "$1"),
+  );
   const grounded = (value) => {
     if (!value) return null;
     // A calendar number or a count alone is not evidence of a wage.
@@ -225,6 +242,8 @@ export const calculation = z
 export function narration(values) {
   const { earned, paid, excluded, issues, demo, language_code } =
     calculation.parse(values);
+  if (!["hi-IN", "en-IN"].includes(language_code))
+    return regionalNarration(values);
   const hi = language_code === "hi-IN";
   function cash(p) {
     const n = Math.abs(p);
