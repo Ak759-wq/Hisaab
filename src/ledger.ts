@@ -44,7 +44,7 @@ export function demo(i = 0): Book {
   };
 }
 export function normalizeDigits(text: string) {
-  return text.replace(/[०-९೦-೯௦-௯౦-౯൦-൯]/g, (d) =>
+  return text.replace(/[०-९০-৯૦-૯੦-੯୦-୯೦-೯௦-௯౦-౯൦-൯]/g, (d) =>
     String((d.charCodeAt(0) % 128) - 102),
   );
 }

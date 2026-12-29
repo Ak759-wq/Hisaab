@@ -19,6 +19,11 @@ export const lang = z.enum([
   "ta-IN",
   "te-IN",
   "ml-IN",
+  "bn-IN",
+  "mr-IN",
+  "gu-IN",
+  "pa-IN",
+  "or-IN",
 ]);
 export const context = z.enum([
   "work",
@@ -78,7 +83,7 @@ export const months = [
 ].map((pattern, index) =>
   [
     pattern,
-    ...["kn", "ta", "te", "ml"].map((locale) =>
+    ...["kn", "ta", "te", "ml", "bn", "mr", "gu", "pa", "or"].map((locale) =>
       new Date(2024, index, 1).toLocaleString(locale, { month: "long" }),
     ),
   ].join("|"),

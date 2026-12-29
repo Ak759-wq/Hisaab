@@ -665,34 +665,35 @@ header .language svg:last-child {
   background: white;
 }
 .language,
-:root:is(:lang(kn), :lang(ta), :lang(te), :lang(ml)),
-:is(:lang(kn), :lang(ta), :lang(te), :lang(ml))
+:root:not(:lang(en), :lang(hi)),
+:not(:lang(en), :lang(hi))
   :is(h1, h2, h3, small, .eyebrow, .scene-name, .scroll) {
   font-family:
     "DM Sans Variable", "Noto Sans Kannada Variable",
     "Noto Sans Tamil Variable", "Noto Sans Telugu Variable",
-    "Noto Sans Malayalam Variable", sans-serif;
+    "Noto Sans Malayalam Variable", "Noto Sans Bengali Variable",
+    "Noto Sans Devanagari Variable", "Noto Sans Gujarati Variable",
+    "Noto Sans Gurmukhi Variable", "Noto Sans Oriya Variable", sans-serif;
   letter-spacing: normal;
   line-height: 1.5;
 }
-html:is(:lang(kn), :lang(ta), :lang(te), :lang(ml))
-  :is(.pill, .tabs button, .under) {
+html:not(:lang(en), :lang(hi)) :is(.pill, .tabs button, .under) {
   white-space: normal;
   height: auto;
   padding-block: 10px;
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
-html:is(:lang(kn), :lang(ta), :lang(te), :lang(ml)) .hero h1 {
+html:not(:lang(en), :lang(hi)) .hero h1 {
   font-size: min(6.1vw, 8svh);
   line-height: 1.35;
   letter-spacing: 0;
 }
-html:is(:lang(kn), :lang(ta), :lang(te), :lang(ml)) .hero h1 span {
+html:not(:lang(en), :lang(hi)) .hero h1 span {
   font-style: normal;
   letter-spacing: 0;
 }
-html:is(:lang(kn), :lang(ta), :lang(te), :lang(ml)) .hero nav {
+html:not(:lang(en), :lang(hi)) .hero nav {
   position: static;
   transform: none;
   gap: 1.2vw;
@@ -701,10 +702,10 @@ html:is(:lang(kn), :lang(ta), :lang(te), :lang(ml)) .hero nav {
   line-height: 1.5;
 }
 @media (max-width: 760px) {
-  html:is(:lang(kn), :lang(ta), :lang(te), :lang(ml)) .hero h1 {
+  html:not(:lang(en), :lang(hi)) .hero h1 {
     font-size: min(9.5vw, 7svh);
   }
-  html:is(:lang(kn), :lang(ta), :lang(te), :lang(ml)) .hero .pitch p {
+  html:not(:lang(en), :lang(hi)) .hero .pitch p {
     font-size: 14px;
     line-height: 1.55;
   }
@@ -731,12 +732,12 @@ html:is(:lang(kn), :lang(ta), :lang(te), :lang(ml)) .hero nav {
   }
 }
 
-:is(:lang(kn), :lang(ta), :lang(te), :lang(ml)) footer span {
+:not(:lang(en), :lang(hi)) footer span {
   font-family: inherit;
   font-style: normal;
 }
 @media (max-width: 1080px) {
-  html:is(:lang(kn), :lang(ta), :lang(te), :lang(ml)) .hero nav {
+  html:not(:lang(en), :lang(hi)) .hero nav {
     display: none;
   }
 }

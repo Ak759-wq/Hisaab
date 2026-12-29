@@ -15,7 +15,9 @@ const row = z.object({
 });
 const schema = z.object({
   hi: z.boolean(),
-  language: z.enum(["en", "hi", "kn", "ta", "te", "ml"]).optional(),
+  language: z
+    .enum(["en", "hi", "kn", "ta", "te", "ml", "bn", "mr", "gu", "pa", "or"])
+    .optional(),
   book: z.object({
     confirmed: z.literal(true),
     noPayment: z.boolean().optional(),

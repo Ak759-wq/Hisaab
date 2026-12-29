@@ -1,6 +1,6 @@
 // Read only explicit statements. Keep the original transcript for the review screen.
 export function digits(text) {
-  return text.replace(/[०-९೦-೯௦-௯౦-౯൦-൯]/g, (d) =>
+  return text.replace(/[०-९০-৯૦-૯੦-੯୦-୯೦-೯௦-௯౦-౯൦-൯]/g, (d) =>
     String((d.charCodeAt(0) % 128) - 102),
   );
 }

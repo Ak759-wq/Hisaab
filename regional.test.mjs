@@ -29,3 +29,20 @@ for (const [lang, text, amount, half, currency] of cases)
       }).includes("1500 " + currency),
     );
   });
+
+test("Every regional language includes the same interface labels", async () => {
+  const { readFile } = await import("node:fs/promises");
+  let keys;
+  for (const [language] of cases) {
+    const labels = JSON.parse(
+      await readFile(
+        new URL("./src/locales/" + language + ".json", import.meta.url),
+        "utf8",
+      ),
+    );
+    keys ??= Object.keys(labels).sort();
+    assert.deepEqual(Object.keys(labels).sort(), keys, language);
+    for (const [label, value] of Object.entries(labels))
+      assert.ok(value.trim(), language + " · " + label);
+  }
+});

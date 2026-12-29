@@ -36,6 +36,16 @@ import Intake from "./Intake";
 import "./journey.css";
 import Workspace from "./Workspace";
 import { demo, empty, type Book } from "./ledger";
+import "@fontsource-variable/noto-sans-bengali";
+import "@fontsource-variable/noto-sans-devanagari";
+import "@fontsource-variable/noto-sans-gujarati";
+import "@fontsource-variable/noto-sans-gurmukhi";
+import "@fontsource-variable/noto-sans-oriya";
+import bn from "./locales/bn.json";
+import mr from "./locales/mr.json";
+import gu from "./locales/gu.json";
+import pa from "./locales/pa.json";
+import or from "./locales/or.json";
 import kn from "./locales/kn.json";
 import ta from "./locales/ta.json";
 import te from "./locales/te.json";
@@ -47,8 +57,23 @@ const names = {
   ta: "தமிழ்",
   te: "తెలుగు",
   ml: "മലയാളം",
+  bn: "বাংলা",
+  mr: "मराठी",
+  gu: "ગુજરાતી",
+  pa: "ਪੰਜਾਬੀ",
+  or: "ଓଡ଼ିଆ",
 };
-const messages: Record<string, Record<string, string>> = { kn, ta, te, ml };
+const messages: Record<string, Record<string, string>> = {
+  kn,
+  ta,
+  te,
+  ml,
+  bn,
+  mr,
+  gu,
+  pa,
+  or,
+};
 export type T = ((en: string, hi: string) => string) & { locale: string };
 function App() {
   const device = useDevice();
