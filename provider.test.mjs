@@ -652,3 +652,36 @@ test("Extraction failure retains a reviewable transcript and never retries", asy
     [5, "700", "2000", "rate_limit"],
   );
 });
+
+for (const [code, response] of [
+  [
+    "extraction_truncated",
+    { choices: [{ finish_reason: "length", message: { content: "" } }] },
+  ],
+  [
+    "extraction_invalid",
+    { choices: [{ message: { content: "malformed output" } }] },
+  ],
+  ["extraction_provider_error", new Response(null, { status: 500 })],
+])
+  test("Voice review survives " + code, async (t) => {
+    const { calls, fixtures } = offline(t);
+    fixtures["/speech-to-text"] = {
+      transcript:
+        "मैंने 5 दिन काम किया। मेरी दैनिक 700 रुपये थी। मुझे 2000 रुपये अधिक मिले।",
+    };
+    fixtures["/v2/chat/completions"] = response;
+    const f = audio();
+    f.set("context", "intake");
+    const r = await request("voice", f);
+    assert.equal(r.status, 502);
+    assert.equal(calls.length, 2);
+    const options = JSON.parse(calls[1].options.body);
+    assert.equal(options.reasoning_effort, null);
+    assert.equal(options.max_tokens, 512);
+    const d = await r.json();
+    assert.deepEqual(
+      [d.error, d.fullDays, d.full, d.received, d.paymentQuestion],
+      [code, 5, "700", null, "2000"],
+    );
+  });

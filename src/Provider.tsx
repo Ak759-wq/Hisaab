@@ -187,7 +187,25 @@ export default function Provider({
                             "जानकारी नहीं मिल सकी।",
                           );
         if (context === "intake" && data.transcript && onDraft) {
-          onDraft({ ...data, recovery: reason });
+          const messages: Record<string, string> = {
+            extraction_truncated: t(
+              "The extraction stopped before it finished.",
+              "जानकारी निकलने से पहले प्रक्रिया रुक गई।",
+            ),
+            extraction_invalid: t(
+              "The extracted response was unreadable.",
+              "निकाली गई जानकारी पढ़ी नहीं जा सकी।",
+            ),
+            extraction_provider_error: t(
+              "The extraction service returned an error.",
+              "जानकारी निकालने वाली सेवा में त्रुटि आई।",
+            ),
+            extraction_unavailable: t(
+              "The extraction service did not respond correctly.",
+              "जानकारी निकालने वाली सेवा से सही जवाब नहीं मिला।",
+            ),
+          };
+          onDraft({ ...data, recovery: messages[data.error || ""] || reason });
           return;
         }
         say([data.transcript, reason, manual].filter(Boolean).join(" "));
