@@ -113,7 +113,7 @@ test("no credentials means explicit failures and no data", async () => {
   delete process.env.SARVAM_API_KEY;
   const status = await api.fetch(new Request("http://localhost/api/status"));
   assert.deepEqual(await status.json(), {
-    protection: "instance",
+    protection: "none",
     voice: false,
     tts: false,
     document: false,
@@ -153,10 +153,7 @@ test("Vercel handler rejects invalid multipart, oversized uploads and freeform T
   );
 });
 
-let clock = 0;
 function offline(t) {
-  clock += 3600001;
-  t.mock.method(Date, "now", () => clock);
   const calls = [];
   process.env.SARVAM_API_KEY = "unit-test-only";
   process.env.SARVAM_DOCUMENT_AI = "true";
@@ -264,19 +261,14 @@ test("mock TTS receives confirmed calculation only and rejects demo requests", a
     ["/text-to-speech"],
   );
 });
-test("instance limits rapid repeats and a fourth attempt, then resets", async (t) => {
+test("four immediate manual attempts reach the provider without an app cooldown", async (t) => {
   const { calls, fixtures } = offline(t);
   fixtures["/speech-to-text"] = new Response(null, { status: 401 });
   const attempt = async () => (await request("voice", audio())).status;
-  assert.equal(await attempt(), 502);
-  assert.equal(await attempt(), 429);
-  for (const expected of [502, 502, 429]) {
-    clock += 10001;
-    assert.equal(await attempt(), expected);
+  for (let i = 0; i < 4; i++) {
+    assert.equal(await attempt(), 502);
   }
-  assert.equal(calls.length, 3);
-  clock += 3600001;
-  assert.equal(await attempt(), 502);
+  assert.equal(calls.length, 4);
   assert.ok(
     calls.every(
       (c) => c.path === "/speech-to-text" && c.options.redirect === "error",
@@ -349,7 +341,7 @@ test("production with only the Sarvam key reports voice configured but sends not
     voice: true,
     document: false,
     tts: false,
-    protection: "instance",
+    protection: "none",
   });
   assert.deepEqual(calls, []);
 });

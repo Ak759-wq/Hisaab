@@ -29,7 +29,6 @@ type Summary = {
   demo: boolean;
 };
 type Caps = {
-  protection?: string;
   voice: boolean;
   document: boolean;
   tts: boolean;
@@ -101,11 +100,6 @@ export default function Provider({
           "दस्तावेज़ पढ़ने की सुविधा सेट अप नहीं है।",
         )
       : t("Voice input is not configured.", "आवाज़ की सुविधा सेट अप नहीं है।");
-  const blocked = caps?.protection === "blocked" && caps[mode];
-  const paused = t(
-    "Live services are paused. You can still type your details.",
-    "लाइव सुविधा बंद है। आप जानकारी खुद भर सकते हैं।",
-  );
   async function send(file?: Blob) {
     if (file && (!file.size || file.size > (scan ? 4000000 : 1500000))) {
       say(
@@ -155,40 +149,33 @@ export default function Provider({
       if (!alive.current) return;
       if (!response.ok) {
         const reason =
-          data.error === "budget_unavailable"
-            ? paused
-            : data.error === "budget_limit"
-              ? t(
-                  "Usage limit reached. Allow 10 seconds between requests and up to three attempts per hour.",
-                  "उपयोग सीमा पूरी हुई। 10 सेकंड का अंतर रखें। एक घंटे में तीन प्रयास तक।",
-                )
-              : data.error === "unreadable_file"
-                ? t(
-                    "Check the file format. PDFs must have one readable page.",
-                    "फ़ाइल जाँचें। PDF में एक पठनीय पन्ना होना चाहिए।",
-                  )
-                : response.status === 429
-                  ? t("Too many requests. Try later.", "कुछ देर बाद कोशिश करें।")
-                  : response.status === 503
-                    ? missing
-                    : response.status === 504
-                      ? t("Request timed out.", "समय सीमा समाप्त।")
-                      : data.error === "provider_access"
-                        ? t(
-                            "Sarvam denied access. Check the account configuration.",
-                            "Sarvam की अनुमति नहीं मिली।",
-                          )
-                        : scan
-                          ? t(
-                              "Could not extract the sheet. Try a clearer photo.",
-                              "शीट पढ़ नहीं सके। साफ़ तस्वीर चुनें।",
-                            )
-                          : summary
-                            ? t("Could not create audio.", "ऑडियो नहीं बन सका।")
-                            : t(
-                                "Could not extract entries.",
-                                "जानकारी नहीं मिल सकी।",
-                              );
+          data.error === "unreadable_file"
+            ? t(
+                "Check the file format. PDFs must have one readable page.",
+                "फ़ाइल जाँचें। PDF में एक पठनीय पन्ना होना चाहिए।",
+              )
+            : response.status === 429
+              ? t("Too many requests. Try later.", "कुछ देर बाद कोशिश करें।")
+              : response.status === 503
+                ? missing
+                : response.status === 504
+                  ? t("Request timed out.", "समय सीमा समाप्त।")
+                  : data.error === "provider_access"
+                    ? t(
+                        "Sarvam denied access. Check the account configuration.",
+                        "Sarvam की अनुमति नहीं मिली।",
+                      )
+                    : scan
+                      ? t(
+                          "Could not extract the sheet. Try a clearer photo.",
+                          "शीट पढ़ नहीं सके। साफ़ तस्वीर चुनें।",
+                        )
+                      : summary
+                        ? t("Could not create audio.", "ऑडियो नहीं बन सका।")
+                        : t(
+                            "Could not extract entries.",
+                            "जानकारी नहीं मिल सकी।",
+                          );
         say([data.transcript, reason, manual].filter(Boolean).join(" "));
         return;
       }
@@ -302,7 +289,7 @@ export default function Provider({
       ? t("Stop & review", "रोकें और देखें")
       : intake
         ? busy ||
-          (!caps?.voice || blocked
+          (!caps?.voice
             ? t("Voice unavailable", "आवाज़ उपलब्ध नहीं")
             : t("Tap to speak", "बोलने के लिए दबाएँ"))
         : summary
@@ -330,7 +317,7 @@ export default function Provider({
           );
   return (
     <div
-      className={"provider " + (caps?.[mode] && !blocked ? "" : "unavailable")}
+      className={"provider " + (caps?.[mode] ? "" : "unavailable")}
     >
       <div className="tool-row">
         <button
@@ -339,10 +326,9 @@ export default function Provider({
           disabled={
             !!busy ||
             caps === undefined ||
-            !!(intake && (!caps?.voice || blocked))
+            !!(intake && !caps?.voice)
           }
           onClick={() => {
-            if (blocked) return say(paused + " " + manual);
             if (!caps?.[mode])
               return say(
                 caps === null
@@ -376,11 +362,9 @@ export default function Provider({
                 ? t("Checking availability…", "उपलब्धता जाँच रहे हैं…")
                 : caps === null
                   ? t("Service unavailable.", "सेवा उपलब्ध नहीं है।")
-                  : blocked
-                    ? paused
-                    : caps[mode]
-                      ? info
-                      : missing}
+                  : caps[mode]
+                    ? info
+                    : missing}
         </p>
       </div>
       {clip && (

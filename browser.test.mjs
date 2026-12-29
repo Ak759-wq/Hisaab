@@ -19,7 +19,7 @@ for (const hi of [false, true]) {
         voice: false,
         document: false,
         tts: false,
-        protection: "instance",
+        protection: "none",
       },
     });
   });

@@ -1,4 +1,3 @@
-import { admit, protection } from "../backend/budget.mjs";
 import { validateUpload } from "../backend/uploads.mjs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
@@ -15,11 +14,6 @@ import {
 const json = (value, status = 200) =>
   Response.json(value, { status, headers: { "Cache-Control": "no-store" } });
 const fail = (error, status, extra = {}) => json({ error, ...extra }, status);
-async function limit(mode) {
-  const decision = await admit(mode);
-  if (decision === "limited") return fail("budget_limit", 429);
-  return null;
-}
 const types = {
   "image/jpeg": "jpg",
   "image/png": "png",
@@ -102,7 +96,7 @@ async function handle(request, usage) {
   };
   const mode = new URL(request.url).pathname.split("/").at(-1);
   if (mode === "status" && request.method === "GET")
-    return json({ ...enabled, protection: protection() });
+    return json({ ...enabled, protection: "none" });
   if (!Object.hasOwn(enabled, mode)) return fail("not_found", 404);
   if (request.method !== "POST") return fail("method", 405);
   if (request.headers.get("X-Hisaab") !== "1") return fail("forbidden", 403);
@@ -133,8 +127,6 @@ async function handle(request, usage) {
       );
       if (!input.success) return fail("invalid_summary", 400);
       if (input.data.demo) return fail("demo_only", 400);
-      const denied = await limit(mode);
-      if (denied) return denied;
       const text = narration(input.data);
       const result = await call("text-to-speech", {
         text,
@@ -173,8 +165,6 @@ async function handle(request, usage) {
       !(await validateUpload(file, type))
     )
       return fail("unreadable_file", 400);
-    const denied = await limit(mode);
-    if (denied) return denied;
     const form = new FormData();
     form.append("file", file, "input." + types[type]);
     if (doc) return await extract(form, language.data, call, signal);

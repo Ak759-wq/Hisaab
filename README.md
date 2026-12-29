@@ -131,11 +131,11 @@ curl http://localhost:3000/api/status
 
 Microphone access requires HTTPS or localhost. Provider calls have a 90-second overall deadline. Voice requests have no automatic retries. The `X-Provider-Requests` response header counts outgoing provider attempts, including document status checks. HTTP request counts do not determine exact credit cost.
 
-**Public visitors can consume credits.** The `instance` limiter allows three attempts per feature per hour with a 10-second cooldown. Concurrent server instances have independent counters, and restarts reset them. There is no deployment-wide spending cap. Monitor usage in the provider dashboard.
+**Public visitors can consume credits.** Hisaab has no request quota, cooldown or spending cap. Sarvam account limits still apply. Monitor usage in the provider dashboard.
 
 ## Tests
 
-The automated suites use fictional data and mocked provider responses. No Sarvam key is needed. The 62 tests cover wage calculations, missing rates, duplicate receipts, planned work, pending payments, extraction and request limits. The [voice regression suite](voice-audit.test.mjs) also checks Hinglish number words, half-day rates, elapsed time, outgoing expenses and unsupported worksite names.
+The automated suites use fictional data and mocked provider responses. No Sarvam key is needed. The 62 tests cover wage calculations, missing rates, duplicate receipts, planned work, pending payments, extraction and provider errors. The [voice regression suite](voice-audit.test.mjs) also checks Hinglish number words, half-day rates, elapsed time, outgoing expenses and unsupported worksite names.
 
 ```sh
 npm test
@@ -158,5 +158,5 @@ Set `CHROMIUM_PATH` if Chromium is outside `/usr/bin/chromium`. Set `APP_URL` to
 | Voice capture and review | [Provider](src/Provider.tsx) · [Intake](src/Intake.tsx) |
 | Wage calculations and record comparison | [Ledger](src/ledger.ts) · [Workspace](src/Workspace.tsx) |
 | Opt-in browser storage | [Device storage](src/device.ts) |
-| Server routes and limits | [API handler](api/%5Baction%5D.mjs) · [Rate limiter](backend/budget.mjs) |
+| Server routes | [API handler](api/%5Baction%5D.mjs) |
 | Transcript checks | [Intake parser](backend/intake.mjs) · [Validation](backend/validation.mjs) |

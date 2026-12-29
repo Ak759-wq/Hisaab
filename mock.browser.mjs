@@ -40,7 +40,7 @@ try {
         voice: allowed,
         document: true,
         tts: true,
-        protection: "instance",
+        protection: "none",
       },
       voice: roman
         ? speechDraft(
