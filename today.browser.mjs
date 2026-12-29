@@ -1,0 +1,79 @@
+// Real browser, local app and API handler. Intercept only provider calls.
+import assert from "node:assert/strict";
+import { chromium } from "playwright-core";
+import api from "./api/[action].mjs";
+const transcript = "Aaj maine ₹2000 kamaye aur ₹1000 advance liya.";
+process.env.SARVAM_API_KEY = "offline-fixture";
+const calls = [];
+globalThis.fetch = async (url) => {
+  const path = new URL(url).pathname;
+  calls.push(path);
+  if (path === "/speech-to-text") return Response.json({ transcript });
+  if (path === "/v2/chat/completions")
+    return Response.json({ choices: [{ message: { content: "{}" } }] });
+  throw Error("Unexpected outbound request");
+};
+const b = await chromium.launch({
+  executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium",
+  args: ["--no-sandbox", "--disable-gpu", "--use-fake-device-for-media-stream"],
+});
+try {
+  const p = await b.newPage({
+    permissions: ["microphone"],
+    timezoneId: "Asia/Kolkata",
+    viewport: { width: 390, height: 844 },
+    reducedMotion: "reduce",
+  });
+  p.setDefaultTimeout(60000);
+  await p.route("**/api/**", async (route) => {
+    const req = route.request();
+    const r = await api.fetch(
+      new Request(req.url(), {
+        method: req.method(),
+        headers: req.headers(),
+        body: req.postDataBuffer(),
+      }),
+    );
+    return route.fulfill({ status: r.status, json: await r.json() });
+  });
+  await p.goto(process.env.APP_URL || "http://localhost:3000");
+  await p.locator("header .pill").first().click();
+  await p.locator(".speak .provider button").click();
+  await p.locator(".is-recording").waitFor();
+  await p.waitForTimeout(950);
+  await p.locator(".is-recording").click();
+  await p.locator(".intake.review").waitFor();
+  const field = (name) => p.locator('[name="' + name + '"]');
+  assert.equal(await field("gross").inputValue(), "2000");
+  assert.equal(await field("received").inputValue(), "1000");
+  assert.equal(await field("site").inputValue(), "");
+  assert.equal(await p.locator(".voice-check").count(), 0);
+  assert.equal(await p.locator("select").inputValue(), "");
+  const today = await p.evaluate(() => new Date().toLocaleDateString("sv-SE"));
+  assert.equal(await p.locator("[type=date]").inputValue(), today);
+  assert.equal(await p.locator(".answer").count(), 0);
+  assert.equal(
+    await p
+      .locator(".pay-chart .chart-key span")
+      .last()
+      .innerText()
+      .then((x) => x.includes("₹1,000")),
+    true,
+  );
+  if (process.env.REVIEW_SCREENSHOT)
+    await p.screenshot({ path: process.env.REVIEW_SCREENSHOT, fullPage: true });
+  await p.locator(".today-choice button").last().click();
+  assert.equal(await field("half").inputValue(), "2000");
+  await p.locator(".today-choice button").first().click();
+  assert.equal(await field("full").inputValue(), "2000");
+  assert.equal(await field("half").inputValue(), "");
+  await p.locator(".submit-entry").click();
+  await p.locator(".answer").waitFor();
+  assert.match(await p.locator(".answer h2").innerText(), /₹1,000/);
+  assert.deepEqual(calls, ["/speech-to-text", "/v2/chat/completions"]);
+  console.log(
+    "Confirmed: ₹2,000 earnings, ₹1,000 advance, ₹1,000 balance, date " + today,
+  );
+} finally {
+  await b.close();
+}

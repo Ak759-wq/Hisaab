@@ -26,7 +26,7 @@ export function PayChart({
       <div className="insight-head">
         <strong>
           {draft
-            ? t("Estimate before saving", "सहेजने से पहले अनुमान")
+            ? t("Earned before advances", "एडवांस से पहले कमाई")
             : t("Earnings", "कमाई")}
         </strong>
         <b>{money(earned)}</b>

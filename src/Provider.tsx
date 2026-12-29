@@ -4,6 +4,7 @@ import type { T } from "./main";
 import type { Row } from "./ledger";
 export type Draft = {
   gross?: string;
+  earnedToday?: boolean;
   value?: string;
   fullDays?: number;
   halfDays?: number;

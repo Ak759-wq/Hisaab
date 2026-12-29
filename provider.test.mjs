@@ -923,3 +923,31 @@ test("Separate advance and payment in Hindi with English terms", () => {
   assert.deepEqual(d.receipts, ["1000", "500"]);
   assert.equal(d.received, null);
 });
+for (const [text, today, received] of [
+  ["Aaj maine ₹2000 kamaye aur ₹1000 advance liya.", true, "1000"],
+  ["Maine aaj 2000 kamaye aur 1000 advance liya.", true, "1000"],
+  ["आज मैंने ₹2,000 कमाए और ₹1,000 एडवांस लिया।", true, "1000"],
+  ["Today I earned ₹2000 and received ₹1000 as an advance.", true, "1000"],
+  ["Maine ₹2000 kamaye aur ₹1000 advance liya.", false, "1000"],
+  ["Aaj maine ₹2000 kamaye aur ₹1000 advance nahi liya.", true, null],
+  ["Aaj maine ₹2000 kamaye aur ₹1000 advance diya.", true, null],
+])
+  test("Earnings without a stated shift: " + text, () => {
+    for (const raw of [{}, { received: "2000", full: "2000", fullDays: 1 }]) {
+      const d = speechDraft(raw, text, "intake");
+      assert.deepEqual(
+        [
+          d.gross,
+          d.received,
+          !!d.earnedToday,
+          d.fullDays,
+          d.halfDays,
+          d.full,
+          d.half,
+          d.site,
+          d.rows,
+        ],
+        ["2000", received, today, null, null, null, null, null, []],
+      );
+    }
+  });

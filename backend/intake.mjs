@@ -33,7 +33,7 @@ const romanUnits = new Map([
 ]);
 function romanHindi(text) {
   if (
-    !/\b(?:din|diha+[rd]i|mujhe|mujhko|rupaye|rupay|rupye|sau|ha[zj]aa?r|nhi|nahin|nahi|mile|mila)\b/.test(
+    !/\b(?:aur|aaj|kamaye|kamaya|liya|din|diha+[rd]i|mujhe|mujhko|rupaye|rupay|rupye|sau|ha[zj]aa?r|nhi|nahin|nahi|mile|mila)\b/.test(
       text,
     )
   )
@@ -138,6 +138,7 @@ export function intakeFields(text, data, grounded) {
     .replace(/(\d)\s*\/\s*day\b/g, "$1 per day")
     .replace(/(\d)\s*\/\s*दिन/gu, "$1 प्रति दिन")
     .replace(/\bmaine\b/g, "मैंने")
+    .replace(/\badvance नहीं (?:liya|lia|liye)\b/gu, "एडवांस नहीं लिया")
     .replace(/\badvance में (?=लिया|लिए|ली|मिले|मिला)/gu, "एडवांस ")
     .replace(/एडवांस में (?=लिया|लिए|ली|मिले|मिला)/gu, "एडवांस ")
     .replace(/\bpayment (?=मिला|मिले)/gu, "")
@@ -305,7 +306,7 @@ export function intakeFields(text, data, grounded) {
     new RegExp(
       "^(?:मैंने |maine )?(?:कुल |kul |total )?" +
         amount +
-        " (?:कमाए|कमाये|कमाया|कमाई की|kama(?:ye|ya|e|ye the))(?: थे| हैं)?$",
+        " (?:कमाए|कमाये|कमाया|कमाई की|kamaa?(?:ye|ya|e|ye the))(?: थे| हैं)?$",
       "u",
     ),
     new RegExp(
@@ -317,8 +318,16 @@ export function intakeFields(text, data, grounded) {
     new RegExp("^(?:मेरी )?(?:कुल )?कमाई " + amount + "(?: थी| है)?$", "u"),
   ];
   const grossClauses = sentences.flatMap((s) => {
-    const m = grossPatterns.map((p) => s.match(p)).find(Boolean);
-    return m ? [{ s, amount: m[1] }] : [];
+    // Strip a relative day only for matching the earnings clause. Keep the
+    // original clause so it cannot be counted again as an incoming payment.
+    const clause = s
+      .replace(
+        /^(?:(?:आज|aa?j|today) |(मैंने|i) (?:आज|aa?j|today) )/u,
+        (_, subject) => (subject ? subject + " " : ""),
+      )
+      .replace(/ (?:आज|aa?j|today)$/u, "");
+    const m = grossPatterns.map((p) => clause.match(p)).find(Boolean);
+    return m ? [{ s, amount: m[1], today: clause !== s }] : [];
   });
   const gross =
     grossClauses.length === 1 &&
@@ -414,6 +423,7 @@ export function intakeFields(text, data, grounded) {
   }
   return {
     gross: gross?.amount,
+    earnedToday: gross?.today,
     fullDays: count(
       /(?:^|\s)(\d{1,4}) (?:full[- ]days?\b|days?\b|(?:पूरे |पूरा )?दिन(?![\p{L}\p{M}]))/gu,
       data.fullDays,

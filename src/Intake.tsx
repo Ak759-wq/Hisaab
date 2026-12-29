@@ -62,6 +62,7 @@ export default function Intake({
   const [multiple, reviewMany] = useState(false);
   const amounts = receipts.map(paise);
   const repeat = new Set(amounts).size !== amounts.length;
+  const [todayDraft, markToday] = useState(false);
   const [transcript, heard] = useState("");
   const [error, warn] = useState("");
   const [asked, ask] = useState("");
@@ -103,7 +104,8 @@ export default function Intake({
   const duplicates =
     new Set(rows.filter((r) => r.date).map((r) => r.date)).size !==
     rows.filter((r) => r.date).length;
-  const conflict = !!data.gross && (!gross || computed !== gross);
+  const conflict =
+    !!data.gross && (!gross || (count > 0 && computed !== gross));
   const questions: Partial<Record<keyof typeof data, string>> = {};
   if (transcript && !manual) {
     const missingFull =
@@ -180,12 +182,23 @@ export default function Intake({
       halfDays: String(d.halfDays || ""),
       received: d.received || "",
     });
+    // Interpret "aaj" in the worker's local timezone. Leave day type
+    // unselected until the worker confirms full or half.
+    markToday(!!d.earnedToday);
+    const now = new Date();
+    const localDate = [
+      now.getFullYear(),
+      String(now.getMonth() + 1).padStart(2, "0"),
+      String(now.getDate()).padStart(2, "0"),
+    ].join("-");
     update(
-      (d.rows || []).map((r) => ({
-        ...blank(),
-        date: r.date || "",
-        kind: r.kind || "",
-      })),
+      d.earnedToday
+        ? [{ ...blank(), date: localDate }]
+        : (d.rows || []).map((r) => ({
+            ...blank(),
+            date: r.date || "",
+            kind: r.kind || "",
+          })),
     );
     ask("");
     go("review");
@@ -229,6 +242,13 @@ export default function Intake({
         t(
           "How many days did you work? Enter a total or add dates.",
           "आपने कितने दिन काम किया? कुल दिन या तारीखें लिखें।",
+        ),
+      );
+    if (gross && !count && dated && rows.every((r) => r.kind))
+      return warn(
+        t(
+          "Choose a worked day for these earnings.",
+          "इस कमाई के लिए काम का दिन चुनें।",
         ),
       );
     if (dated && rows.some((r) => !r.date || !r.kind))
@@ -455,6 +475,35 @@ export default function Intake({
                     </p>
                   )}
                 </aside>
+              )}
+              {gross !== null && !duplicates && (
+                <PayChart earned={gross} paid={paidPreview} t={t} draft />
+              )}
+              {todayDraft && rows.length === 1 && rows[0].date && (
+                <div className="today-choice">
+                  <strong>
+                    {new Date(rows[0].date + "T12:00:00").toLocaleDateString(
+                      hi ? "hi-IN" : "en-IN",
+                      { dateStyle: "medium" },
+                    )}{" "}
+                    · {t("How long did you work?", "कितना काम किया?")}
+                  </strong>
+                  <div>
+                    {[full, half].map((label, i) => {
+                      const kind = i ? "half" : "full";
+                      return (
+                        <button
+                          type="button"
+                          key={kind}
+                          aria-pressed={rows[0].kind === kind}
+                          onClick={() => editRow(0, { kind })}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               )}
               <VoiceHint t={t} />
               {Object.keys(questions).length > 0 && (
@@ -818,7 +867,7 @@ export default function Intake({
                   draft
                 />
               )}
-              {preview && !duplicates && count > 0 && (
+              {gross === null && preview && !duplicates && count > 0 && (
                 <PayChart
                   earned={gross ?? computed}
                   paid={paidPreview}

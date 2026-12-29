@@ -255,3 +255,24 @@
   border-radius: 10px;
   background: white;
 }
+.today-choice {
+  padding: 14px;
+  margin: 12px 0;
+  border-radius: 14px;
+  background: #fff4dd;
+}
+.today-choice div {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+}
+.today-choice button {
+  flex: 1;
+  border: 1px solid #b6c9ed;
+  background: white;
+  border-radius: 12px;
+}
+.workspace .today-choice button[aria-pressed="true"] {
+  color: white;
+  background: var(--blue);
+}

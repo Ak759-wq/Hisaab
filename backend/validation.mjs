@@ -167,6 +167,12 @@ export function speechDraft(raw, transcript, mode) {
     ...(intake
       ? {
           ...(fields.gross ? { gross: fields.gross } : {}),
+          ...(fields.earnedToday &&
+          !fields.fullDays &&
+          !fields.halfDays &&
+          !dated.length
+            ? { earnedToday: true }
+            : {}),
           fullDays: fields.fullDays,
           halfDays: fields.halfDays,
           received: fields.received,
