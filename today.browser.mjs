@@ -80,13 +80,14 @@ try {
   await p.locator(".submit-entry").click();
   await p.locator(".answer").waitFor();
   assert.match(await p.locator(".answer h2").innerText(), /₹1,000/);
+  assert.match(await p.locator(".month-nav").innerText(), /Earned ₹2,000/);
   assert.deepEqual(calls, ["/speech-to-text", "/v2/chat/completions"]);
   console.log(
     "Confirmed: ₹2,000 earnings, ₹1,000 advance, ₹1,000 balance, date " + today,
   );
 
   transcript = "I earned 2000 today.";
-  for (const paid of [false, true]) {
+  for (const paid of [null, false, true]) {
     await p.reload();
     await p.locator("header .pill").first().click();
     await p.locator(".speak .provider button").click();
@@ -97,6 +98,25 @@ try {
     assert.equal(await field("gross").inputValue(), "2000");
     assert.equal(await field("received").inputValue(), "");
     await p.locator(".today-choice button").first().click();
+    if (paid === null) {
+      assert.equal(await p.locator(".voice-check").count(), 0);
+      await p.locator(".submit-entry").click();
+      await p.locator(".answer").waitFor();
+      assert.equal(await p.locator(".answer h2").innerText(), "₹2,000");
+      assert.match(
+        await p.locator(".answer p").innerText(),
+        /No payments recorded/,
+      );
+      assert.match(await p.locator(".month-nav").innerText(), /Earned ₹2,000/);
+      assert.equal(
+        await p.locator(".result .two-fields strong").last().innerText(),
+        "₹0",
+      );
+      console.log(
+        "Blank payment: ₹2,000 balance and monthly earnings, ₹0 recorded payments",
+      );
+      continue;
+    }
     await field("received").fill("2000");
     await p.locator(".submit-entry").click();
     assert.equal(await p.locator(".answer").count(), 0);

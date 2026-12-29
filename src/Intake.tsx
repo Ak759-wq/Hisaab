@@ -100,7 +100,9 @@ export default function Intake({
     ? amounts.every((a) => a !== null)
       ? amounts.reduce<number>((a, b) => a + (b || 0), 0)
       : null
-    : paise(data.received);
+    : data.received.trim()
+      ? paise(data.received)
+      : 0;
   const [confirmedPayment, confirmPayment] = useState<number | null>(null);
   const checkFull =
     !receipts.length &&
@@ -153,11 +155,6 @@ export default function Intake({
       questions.half = t(
         "What was the agreed half-day rate?",
         "आधे दिन की तय मज़दूरी कितनी थी?",
-      );
-    if (!data.received && !receipts.length)
-      questions.received = t(
-        "Have you been paid anything yet?",
-        "क्या आपको अभी तक कोई पैसा मिला है?",
       );
   }
   function focusField(name: string) {
@@ -361,7 +358,7 @@ export default function Intake({
             inputMode={
               k === "site" ? "text" : k.endsWith("Days") ? "numeric" : "decimal"
             }
-            placeholder={t("Unknown", "अज्ञात")}
+            placeholder={k === "received" ? "0" : t("Unknown", "अज्ञात")}
             onChange={(e) => {
               const value =
                 k === "site" ? e.target.value : normalizeDigits(e.target.value);
@@ -865,8 +862,8 @@ export default function Intake({
                     )}
                     <p>
                       {t(
-                        "Only include money already paid to you. Leave blank if unsure.",
-                        "केवल मिले हुए पैसे लिखें। पक्का न पता हो तो खाली छोड़ें।",
+                        "Optional. Leave blank to deduct ₹0. You can add payments later.",
+                        "वैकल्पिक। खाली छोड़ने पर ₹0 कटेंगे। भुगतान बाद में भी जोड़ सकते हैं।",
                       )}
                     </p>
                     {checkFull && (
@@ -888,7 +885,7 @@ export default function Intake({
                         </button>
                       </aside>
                     )}
-                    {(!data.received || checkFull) && (
+                    {checkFull && (
                       <button
                         type="button"
                         className="nothing-received"

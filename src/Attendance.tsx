@@ -118,7 +118,12 @@ export function Attendance({
         </strong>
         <b>
           {days(work, "full") + days(work, "half")}{" "}
-          {t("days worked", "दिन काम")}
+          {t(
+            days(work, "full") + days(work, "half") === 1
+              ? "day worked"
+              : "days worked",
+            "दिन काम",
+          )}
         </b>
       </div>
       <div className="split-bar" aria-hidden>
@@ -159,7 +164,7 @@ export function Attendance({
                 month: "long",
                 year: "numeric",
               })}{" "}
-              ·{" "}
+              · {t("Earned", "कमाई")}{" "}
               {amount.excluded.length
                 ? t("Rate missing", "दर अधूरी")
                 : money(amount.earned)}

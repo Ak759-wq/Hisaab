@@ -249,7 +249,7 @@ export function narration(values) {
     ? [
         demo ? "काल्पनिक डेमो।" : "",
         "दर्ज कमाई " + cash(earned) + "।",
-        "प्राप्त राशि " + cash(paid) + "।",
+        paid ? "प्राप्त राशि " + cash(paid) + "।" : "कोई भुगतान दर्ज नहीं है।",
         (excluded ? "आंशिक शेष " : "अनुमानित शेष ") + cash(earned - paid) + "।",
         excluded ? "दर नहीं होने के कारण " + excluded + " दिन नहीं जोड़े गए।" : "",
         issues ? issues + " तारीखों की जाँच करें।" : "",
@@ -259,7 +259,7 @@ export function narration(values) {
     : [
         demo ? "Fictional demo." : "",
         "Recorded earnings are " + cash(earned) + ".",
-        "You received " + cash(paid) + ".",
+        paid ? "You received " + cash(paid) + "." : "No payments recorded.",
         (excluded ? "The partial balance is " : "The estimated balance is ") +
           cash(earned - paid) +
           ".",

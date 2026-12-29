@@ -102,11 +102,7 @@ export function workFromTotals(
     .concat(aggregate(f, h));
 }
 export function complete(b: Book) {
-  return (
-    b.work.length > 0 &&
-    b.work.every((r) => rate(b, r.kind) !== null) &&
-    (b.payments.length > 0 || !!b.noPayment)
-  );
+  return b.work.length > 0 && b.work.every((r) => rate(b, r.kind) !== null);
 }
 export function total(b: Book) {
   const sum = (kind: string) =>

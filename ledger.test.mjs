@@ -71,7 +71,8 @@ test("confirmed undated totals count once and do not invent attendance", () => {
   book.half = "350";
   assert.equal(total(book).balance, 185000);
   book.payments = [];
-  assert.equal(complete(book), false);
+  assert.equal(complete(book), true);
+  assert.equal(total(book).balance, 385000);
   assert.equal(complete({ ...book, noPayment: true }), true);
 });
 

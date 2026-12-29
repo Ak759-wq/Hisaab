@@ -109,10 +109,11 @@ The optional services send the relevant audio, document or summary through Hisaa
 
 ## How the calculation works
 
-The [ledger](src/ledger.ts) performs all currency calculations in integer paise. It totals full-day and half-day earnings separately, then subtracts confirmed payments and advances. Four rules matter when a record is incomplete.
+The [ledger](src/ledger.ts) performs all currency calculations in integer paise. It totals full-day and half-day earnings separately, then subtracts confirmed payments and advances. Five rules matter when a record is incomplete.
 
 | Situation | How Hisaab handles it |
 | :--- | :--- |
+| No payment is recorded | ₹2,000 earned leaves ₹2,000 outstanding. Adding a ₹500 advance reduces the balance to ₹1,500. Monthly earnings stay at ₹2,000. |
 | A worker remembers five days and later identifies one date | The record contains one dated day and four undated days. Earnings still cover five days. |
 | A date appears on only one side | The comparison identifies which record contains it. A missing entry does not imply absence. |
 | The half-day rate is unknown | The app lists the unpriced work separately. A half-day rate can differ from half the full-day rate. |

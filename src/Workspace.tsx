@@ -140,14 +140,12 @@ export default function Workspace({
   const list: List = tab === 1 ? "payments" : tab === 3 ? "second" : "work";
   const v = total(b),
     ready = complete(b),
-    hasPaid = b.payments.length > 0 || b.noPayment,
     undated = b.work.filter((r) => r.count),
     missing = [
       !b.work.length ? t("Days worked", "काम के दिन") : "",
       ...["full", "half"]
         .filter((k) => v.excluded.some((r) => r.kind === k))
         .map((k) => kinds[k] + t(" rate", " की दर")),
-      !hasPaid ? t("Money received", "मिली राशि") : "",
     ]
       .filter(Boolean)
       .join(", "),
@@ -180,7 +178,7 @@ export default function Workspace({
         : t("Recorded earnings", "दर्ज कमाई"),
       b.work.length > v.excluded.length ? money(v.earned) : unknown,
     ],
-    [t("Money received", "प्राप्त राशि"), hasPaid ? money(v.paid) : unknown],
+    [t("Payments recorded", "दर्ज भुगतान"), money(v.paid)],
     [partial, ready ? money(v.balance) : unknown],
   ];
   const difference = (r: (typeof comparison)[number]) =>
@@ -454,22 +452,27 @@ export default function Workspace({
     </>
   );
   const explain = ready
-    ? t(
-        "You recorded " +
-          money(v.earned) +
-          " of work and " +
-          money(v.paid) +
-          " received. Your estimated balance is " +
-          money(v.balance) +
-          ".",
-        "आपकी दर्ज कमाई " +
-          money(v.earned) +
-          " है और आपको " +
-          money(v.paid) +
-          " मिले। अनुमानित शेष " +
-          money(v.balance) +
-          " है।",
-      )
+    ? !b.payments.length
+      ? t(
+          "No payments recorded. Add a payment or advance to reduce your balance.",
+          "कोई भुगतान दर्ज नहीं है। भुगतान या एडवांस जोड़ने पर शेष कम हो जाएगा।",
+        )
+      : t(
+          "You recorded " +
+            money(v.earned) +
+            " of work and " +
+            money(v.paid) +
+            " received. Your estimated balance is " +
+            money(v.balance) +
+            ".",
+          "आपकी दर्ज कमाई " +
+            money(v.earned) +
+            " है और आपको " +
+            money(v.paid) +
+            " मिले। अनुमानित शेष " +
+            money(v.balance) +
+            " है।",
+        )
     : t("To calculate your balance, check ", "शेष निकालने के लिए जाँचें · ") +
       missing +
       ".";
@@ -723,19 +726,6 @@ export default function Workspace({
                   "इस हिसाब में शामिल भुगतान जाँचें",
                 )}
               </button>
-            )}
-            {!hasPaid && !v.excluded.length && (
-              <aside>
-                <p>
-                  {t(
-                    "Have you received any money? Add a payment below or confirm none.",
-                    "क्या आपको पैसे मिले? नीचे भुगतान जोड़ें या पुष्टि करें कि कुछ नहीं मिला।",
-                  )}
-                </p>
-                <button onClick={() => set({ ...b, noPayment: true })}>
-                  {t("Confirm I received nothing", "पुष्टि करें कि कुछ नहीं मिला")}
-                </button>
-              </aside>
             )}
             {ready && <PayChart earned={v.earned} paid={v.paid} t={t} />}
             <Attendance book={b} t={t} hi={hi} />
