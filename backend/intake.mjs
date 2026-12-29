@@ -75,7 +75,7 @@ function romanHindi(text) {
   );
 }
 
-function words(text) {
+export function words(text) {
   return romanHindi(text)
     .normalize("NFD")
     .replace(/पांच/g, "पाँच")
@@ -133,6 +133,8 @@ export function intakeFields(text, data, grounded) {
   const normalized = words(text.replace(/[ \t]+/g, " ").replace(/₹\s*/g, "₹"))
     .replace(/(\d)\s*\/\s*day\b/g, "$1 per day")
     .replace(/(\d)\s*\/\s*दिन/gu, "$1 प्रति दिन")
+    .replace(/\bmaine\b/g, "मैंने")
+    .replace(/\badvance (?:liya|lia|liye)\b/g, "एडवांस लिया")
     .replace(/डेली (?:रेट|वेज)/gu, "दैनिक दर")
     .replace(/(?:मेरी |मेरा )?दैनिक (?=₹?\d+(?: रुपये)? (?:थी|है))/gu, "दैनिक दर ")
     .replace(
@@ -278,9 +280,40 @@ export function intakeFields(text, data, grounded) {
       byClause.set(i + 1, after.match(justMoney)[1]);
   }
   const parts = [...byClause.values()];
+  // Gross earnings are separate from cash already received.
+  const grossPatterns = [
+    new RegExp(
+      "^(?:मैंने |maine )?(?:कुल |kul |total )?" +
+        amount +
+        " (?:कमाए|कमाये|कमाया|कमाई की|kama(?:ye|ya|e|ye the))(?: थे| हैं)?$",
+      "u",
+    ),
+    new RegExp(
+      "^(?:i )?(?:earned|made|total earnings (?:were|was)) (?:a total of )?" +
+        amount +
+        "(?: in total| total)?$",
+      "u",
+    ),
+    new RegExp("^(?:मेरी )?(?:कुल )?कमाई " + amount + "(?: थी| है)?$", "u"),
+  ];
+  const grossClauses = sentences.flatMap((s) => {
+    const m = grossPatterns.map((p) => s.match(p)).find(Boolean);
+    return m ? [{ s, amount: m[1] }] : [];
+  });
+  const gross =
+    grossClauses.length === 1 &&
+    !planned.test(normalized) &&
+    !correction.test(normalized) &&
+    !/\b(?:not|would|could|should|if)\b|नहीं|अगर/u.test(normalized)
+      ? grossClauses[0]
+      : undefined;
   const moneyMentions = sentences.filter(
     (s) =>
-      currency.test(s) && !dailyCue.test(s) && !halfCue.test(s) && /\d/.test(s),
+      s !== gross?.s &&
+      currency.test(s) &&
+      !dailyCue.test(s) &&
+      !halfCue.test(s) &&
+      /\d/.test(s),
   );
   const many = parts.length > 1 || moneyMentions.length > 1;
   const receipts =
@@ -299,7 +332,23 @@ export function intakeFields(text, data, grounded) {
   const received =
     many || pendingMoney(normalized) || !incoming.test(normalized)
       ? null
-      : field(data.received, receiptPatterns, (s) => receivedCue.test(s));
+      : field(
+          gross && parts.length === 1 ? null : data.received,
+          receiptPatterns,
+          (s) => receivedCue.test(s),
+        );
+  // A lone "I took ₹…" after explicit earnings can be a mistranscribed
+  // advance. Offer the amount for confirmation, never as a deduction.
+  const possibleReceipt =
+    gross &&
+    !received &&
+    !many &&
+    !pendingMoney(normalized) &&
+    !/कर्ज|क़र्ज़|ऋण|लोन|खर्च|वापस|जमा|किराया|उधार/u.test(normalized)
+      ? moneyMentions[0]?.match(
+          /^मैंने ₹?(\d{1,8})(?: रुपये)?(?: [\p{L}\p{M}]+){0,2} (?:लिया|लिए|ली)$/u,
+        )?.[1]
+      : undefined;
   // A full-day count and a half-day count can coexist. Never sum multiple
   // statements or fill a number dropped by the speech recognizer.
   // Keep both halves of a fractional count together when checking time
@@ -341,6 +390,7 @@ export function intakeFields(text, data, grounded) {
     return n > 0 && (candidate == null || candidate === n) ? n : null;
   }
   return {
+    gross: gross?.amount,
     fullDays: count(
       /(?:^|\s)(\d{1,4}) (?:full[- ]days?\b|days?\b|(?:पूरे |पूरा )?दिन(?![\p{L}\p{M}]))/gu,
       data.fullDays,
@@ -358,9 +408,13 @@ export function intakeFields(text, data, grounded) {
     received,
     receipts,
     reviewPayments: many && !receipts.length && !correction.test(normalized),
-    ambiguousPayment: !received && !receipts.length && needsReview(normalized),
+    ambiguousPayment:
+      !received &&
+      !receipts.length &&
+      (!!possibleReceipt || needsReview(normalized)),
     // "More" might be a difference, not a receipt. Never deduct this suggestion.
     paymentQuestion:
+      possibleReceipt ??
       (!pending.test(normalized) &&
       sentences.filter((s) => receivedCue.test(s)).length === 1
         ? normalized.match(

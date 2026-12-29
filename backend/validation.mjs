@@ -18,6 +18,7 @@ export const context = z.enum([
   "payments",
   "second",
   "intake",
+  "field",
 ]);
 const money = z.preprocess(
   decimalText,
@@ -53,7 +54,7 @@ const draft = z.object({
   half: money.catch(null),
   rows: z.array(row).max(100).nullish(),
 });
-const months = [
+export const months = [
   "jan(?:uary)?|जनवरी",
   "feb(?:ruary)?|फरवरी|फ़रवरी",
   "mar(?:ch)?|मार्च",
@@ -133,6 +134,7 @@ export function speechDraft(raw, transcript, mode) {
   return {
     ...(intake
       ? {
+          ...(fields.gross ? { gross: fields.gross } : {}),
           fullDays: fields.fullDays,
           halfDays: fields.halfDays,
           received: fields.received,

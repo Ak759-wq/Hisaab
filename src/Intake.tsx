@@ -1,3 +1,5 @@
+import { VoiceField, VoiceHint } from "./VoiceField";
+import { Attendance, PayChart } from "./Attendance";
 import React, { useState, useEffect, useRef } from "react";
 import {
   ArrowLeft,
@@ -21,6 +23,7 @@ import {
   paise,
   normalizeDigits,
   workFromTotals,
+  days,
 } from "./ledger";
 
 type Step = "speak" | "manual" | "dates" | "review";
@@ -41,6 +44,7 @@ export default function Intake({
 }) {
   const [step, move] = useState<Step>("speak");
   const [data, set] = useState({
+    gross: "",
     site: "",
     full: "",
     half: "",
@@ -71,6 +75,35 @@ export default function Intake({
   const n = Number(data.fullDays) + Number(data.halfDays);
   const dated = rows.length > 0;
   const mixed = dated && includeTotals;
+  const preview = workFromTotals(
+    rows,
+    dated && !mixed ? "" : data.fullDays,
+    dated && !mixed ? "" : data.halfDays,
+  );
+  const gross = paise(data.gross);
+  const fullCount = days(preview || [], "full"),
+    halfCount = days(preview || [], "half");
+  const single =
+    fullCount && !halfCount ? "full" : halfCount && !fullCount ? "half" : null;
+  const count = fullCount + halfCount;
+  const average =
+    single && gross && gross % count === 0 ? String(gross / count / 100) : "";
+  const fullRate = data.full || (single === "full" ? average : "");
+  const halfRate = data.half || (single === "half" ? average : "");
+  const priced =
+    (!fullCount || paise(fullRate)) && (!halfCount || paise(halfRate));
+  const computed = priced
+    ? fullCount * (paise(fullRate) || 0) + halfCount * (paise(halfRate) || 0)
+    : null;
+  const paidPreview = receipts.length
+    ? amounts.every((a) => a !== null)
+      ? amounts.reduce<number>((a, b) => a + (b || 0), 0)
+      : null
+    : paise(data.received);
+  const duplicates =
+    new Set(rows.filter((r) => r.date).map((r) => r.date)).size !==
+    rows.filter((r) => r.date).length;
+  const conflict = !!data.gross && (!gross || computed !== gross);
   const questions: Partial<Record<keyof typeof data, string>> = {};
   if (transcript && !manual) {
     const missingFull =
@@ -95,7 +128,7 @@ export default function Intake({
         "आपने कितने आधे दिन काम किया?",
       );
     if (
-      !data.full &&
+      !fullRate &&
       (rows.some((r) => r.kind === "full") ||
         ((!dated || mixed) && Number(data.fullDays) > 0))
     )
@@ -104,7 +137,7 @@ export default function Intake({
         "पूरे दिन की तय मज़दूरी कितनी थी?",
       );
     if (
-      !data.half &&
+      !halfRate &&
       (rows.some((r) => r.kind === "half") ||
         ((!dated || mixed) && Number(data.halfDays) > 0))
     )
@@ -139,6 +172,7 @@ export default function Intake({
     verify(false);
     reviewMany(!!d.reviewPayments);
     set({
+      gross: d.gross || "",
       site: d.site || "",
       full: d.full || "",
       half: d.half || "",
@@ -218,6 +252,13 @@ export default function Intake({
           "दरें दो दशमलव तक लिखें या अज्ञात दर खाली छोड़ें।",
         ),
       );
+    if (conflict)
+      return warn(
+        t(
+          "Check the total against the days and rates, or clear the total to use rates only.",
+          "कुल कमाई, दिन और दरें मिलाएँ या केवल दरें रखने के लिए कुल कमाई हटाएँ।",
+        ),
+      );
     if (receipts.length && (amounts.some((a) => !a) || !checked))
       return warn(
         t(
@@ -252,8 +293,8 @@ export default function Intake({
       ...empty(),
       confirmed: true,
       site: data.site.trim(),
-      full: data.full,
-      half: data.half,
+      full: fullRate,
+      half: halfRate,
       work,
       payments: receipts.length
         ? receipts.map((amount) => ({ ...blank(), kind: "received", amount }))
@@ -263,28 +304,40 @@ export default function Intake({
       noPayment: !receipts.length && paid === 0,
     });
   }
+  function change(k: keyof typeof data, value: string) {
+    set({ ...data, [k]: value });
+    warn("");
+  }
   function field(k: keyof typeof data, label: string) {
     return (
-      <label>
-        {label}
-        <input
-          className={questions[k] ? "missing-voice" : undefined}
-          aria-describedby={questions[k] ? "ask-" + k : undefined}
-          name={k}
-          value={data[k]}
-          maxLength={k === "site" ? 100 : k.endsWith("Days") ? 4 : 11}
-          inputMode={
-            k === "site" ? "text" : k.endsWith("Days") ? "numeric" : "decimal"
-          }
-          placeholder={t("Unknown", "अज्ञात")}
-          onChange={(e) => {
-            const value =
-              k === "site" ? e.target.value : normalizeDigits(e.target.value);
-            set({ ...data, [k]: value });
-            warn("");
-          }}
-        />
-      </label>
+      <VoiceField
+        hi={hi}
+        t={t}
+        field={k === "site" ? "text" : k.endsWith("Days") ? "count" : "amount"}
+        label={label}
+        setValue={(v) => change(k, v)}
+      >
+        <label>
+          {label}
+          <input
+            className={questions[k] ? "missing-voice" : undefined}
+            aria-describedby={questions[k] ? "ask-" + k : undefined}
+            name={k}
+            value={k === "full" ? fullRate : k === "half" ? halfRate : data[k]}
+            maxLength={k === "site" ? 100 : k.endsWith("Days") ? 4 : 11}
+            inputMode={
+              k === "site" ? "text" : k.endsWith("Days") ? "numeric" : "decimal"
+            }
+            placeholder={t("Unknown", "अज्ञात")}
+            onChange={(e) => {
+              const value =
+                k === "site" ? e.target.value : normalizeDigits(e.target.value);
+              change(k, value);
+              warn("");
+            }}
+          />
+        </label>
+      </VoiceField>
     );
   }
   const prompt = t(
@@ -353,8 +406,8 @@ export default function Intake({
               />
               <p>
                 {t(
-                  "If you choose voice, your recording goes to Sarvam for processing only after you approve. You can also mention your daily rate.",
-                  "बोलने पर आपकी मंज़ूरी के बाद ही रिकॉर्डिंग Sarvam को भेजी जाएगी। आप अपनी रोज़ की दर भी बता सकते हैं।",
+                  "Stopping the recording sends it to Sarvam. You can discard it while recording. Review the details before saving.",
+                  "रोकते ही रिकॉर्डिंग Sarvam को जाएगी। बोलते समय इसे रद्द कर सकते हैं। सहेजने से पहले जानकारी जाँचें।",
                 )}
               </p>
               <button
@@ -403,6 +456,7 @@ export default function Intake({
                   )}
                 </aside>
               )}
+              <VoiceHint t={t} />
               {Object.keys(questions).length > 0 && (
                 <div className="voice-check">
                   <strong>
@@ -476,32 +530,48 @@ export default function Intake({
                     )}
                     {rows.map((r, i) => (
                       <div className="date-fields" key={i}>
-                        <label>
-                          {t("Date", "तारीख")}
-                          <input
-                            type="date"
-                            value={r.date}
-                            onChange={(e) =>
-                              editRow(i, { date: e.target.value })
-                            }
-                          />
-                        </label>
-                        <label>
-                          {t("Type", "प्रकार")}
-                          <select
-                            value={r.kind}
-                            onChange={(e) =>
-                              editRow(i, { kind: e.target.value })
-                            }
-                          >
-                            <option value="">{t("Choose", "चुनें")}</option>
-                            <option value="full">{full}</option>
-                            <option value="half">{half}</option>
-                            <option value="absent">
-                              {t("Absent", "अनुपस्थित")}
-                            </option>
-                          </select>
-                        </label>
+                        <VoiceField
+                          hi={hi}
+                          t={t}
+                          field="date"
+                          label={t("Date", "तारीख") + " " + (i + 1)}
+                          setValue={(v) => editRow(i, { date: v })}
+                        >
+                          <label>
+                            {t("Date", "तारीख")}
+                            <input
+                              type="date"
+                              value={r.date}
+                              onChange={(e) =>
+                                editRow(i, { date: e.target.value })
+                              }
+                            />
+                          </label>
+                        </VoiceField>
+                        <VoiceField
+                          hi={hi}
+                          t={t}
+                          field="kind"
+                          label={t("Type", "प्रकार") + " " + (i + 1)}
+                          setValue={(v) => editRow(i, { kind: v })}
+                        >
+                          <label>
+                            {t("Type", "प्रकार")}
+                            <select
+                              value={r.kind}
+                              onChange={(e) =>
+                                editRow(i, { kind: e.target.value })
+                              }
+                            >
+                              <option value="">{t("Choose", "चुनें")}</option>
+                              <option value="full">{full}</option>
+                              <option value="half">{half}</option>
+                              <option value="absent">
+                                {t("Absent", "अनुपस्थित")}
+                              </option>
+                            </select>
+                          </label>
+                        </VoiceField>
                         <button
                           type="button"
                           aria-label={
@@ -565,6 +635,31 @@ export default function Intake({
                   <Coins />
                   {t("Agreed rates", "तय मज़दूरी")}
                 </h3>
+                {field(
+                  "gross",
+                  t(
+                    "Total earned before advances (₹, optional)",
+                    "एडवांस से पहले कुल कमाई (₹, वैकल्पिक)",
+                  ),
+                )}
+                {single && average && !data[single] && (
+                  <p className="mic-hint">
+                    {t("Calculated average", "गणना की गई औसत दर")} · ₹
+                    {data.gross} ÷ {count} = ₹{average}.{" "}
+                    {t(
+                      "Confirm this rate applies to each day at this site.",
+                      "जाँचें कि यह दर इस साइट के हर दिन पर लागू है।",
+                    )}
+                  </p>
+                )}
+                {conflict && (
+                  <aside>
+                    {t(
+                      "Check the total and rates. For mixed days or uneven amounts, enter the actual rates.",
+                      "कुल राशि और दरें जाँचें। अलग-अलग दिनों या असमान राशि के लिए सही दरें भरें।",
+                    )}
+                  </aside>
+                )}
                 <div className="two-fields">
                   {field("full", full + " (₹)")}
                   {field("half", half + " (₹)")}
@@ -584,24 +679,37 @@ export default function Intake({
                       )}
                     </p>
                     {receipts.map((value, i) => (
-                      <label key={i}>
-                        {t("Payment", "भुगतान")} {i + 1} (₹)
-                        <input
-                          name={"receipt" + i}
-                          inputMode="decimal"
-                          maxLength={11}
-                          value={value}
-                          onChange={(e) => {
-                            split(
-                              receipts.map((v, j) =>
-                                i === j ? normalizeDigits(e.target.value) : v,
-                              ),
-                            );
-                            verify(false);
-                            warn("");
-                          }}
-                        />
-                      </label>
+                      <VoiceField
+                        key={i}
+                        hi={hi}
+                        t={t}
+                        field="amount"
+                        label={t("Payment", "भुगतान") + " " + (i + 1)}
+                        setValue={(v) => {
+                          split(receipts.map((x, j) => (i === j ? v : x)));
+                          verify(false);
+                          warn("");
+                        }}
+                      >
+                        <label>
+                          {t("Payment", "भुगतान")} {i + 1} (₹)
+                          <input
+                            name={"receipt" + i}
+                            inputMode="decimal"
+                            maxLength={11}
+                            value={value}
+                            onChange={(e) => {
+                              split(
+                                receipts.map((v, j) =>
+                                  i === j ? normalizeDigits(e.target.value) : v,
+                                ),
+                              );
+                              verify(false);
+                              warn("");
+                            }}
+                          />
+                        </label>
+                      </VoiceField>
                     ))}
                     {amounts.every((a) => a !== null && a > 0) && (
                       <p>
@@ -697,6 +805,27 @@ export default function Intake({
                   </>
                 )}
               </section>
+              {preview && preview.length > 0 && (
+                <Attendance
+                  book={{
+                    ...empty(),
+                    work: preview,
+                    full: fullRate,
+                    half: halfRate,
+                  }}
+                  hi={hi}
+                  t={t}
+                  draft
+                />
+              )}
+              {preview && !duplicates && count > 0 && (
+                <PayChart
+                  earned={gross ?? computed}
+                  paid={paidPreview}
+                  t={t}
+                  draft
+                />
+              )}
               {error && <aside role="alert">{error}</aside>}
               <button className="pill submit-entry">
                 {manual

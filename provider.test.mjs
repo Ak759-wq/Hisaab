@@ -763,3 +763,57 @@ for (const [name, fixture] of [
     assert.deepEqual(await response.json(), { error: "processing_failed" });
   });
 }
+
+for (const [field, transcript, expected] of [
+  ["date", "4 December 2025", "2025-12-04"],
+  ["date", "चार दिसंबर २०२५।", "2025-12-04"],
+  ["date", "December 4th, 2025.", "2025-12-04"],
+  ["date", "31 February 2026", null],
+  ["date", "4 December", null],
+  ["amount", "₹1,000", "1000"],
+  ["amount", "सात सौ रुपये", "700"],
+  ["amount", "500 or 300", null],
+  ["count", "चार दिन", "4"],
+  ["kind", "आधा दिन", "half"],
+  ["kind", "Advance", "advance"],
+  ["text", "Green Park.", "Green Park"],
+])
+  test("Single field voice: " + transcript, async (t) => {
+    const { calls, fixtures } = offline(t);
+    fixtures["/speech-to-text"] = { transcript };
+    const f = audio();
+    f.set("context", "field");
+    f.set("field", field);
+    const r = await request("voice", f);
+    assert.equal(r.status, 200);
+    assert.deepEqual(
+      calls.map((c) => c.path),
+      ["/speech-to-text"],
+    );
+    assert.equal((await r.json()).value, expected);
+  });
+for (const phrase of [
+  "Maine 4 din kaam kiya aur ₹2000 kamaye aur maine ₹1000 advance liya.",
+  "मैंने चार दिन काम किया और दो हजार रुपये कमाए और मैंने एक हजार रुपये एडवांस लिया।",
+  "I worked four days and earned 2000 rupees and received 1000 rupees.",
+])
+  test("Gross and advance: " + phrase, () => {
+    const d = speechDraft({ full: "2000", received: "2000" }, phrase, "intake");
+    assert.deepEqual(
+      [d.fullDays, d.gross, d.full, d.received, d.reviewPayments],
+      [4, "2000", null, "1000", undefined],
+    );
+  });
+test("uncertain advance after gross pay requires an explicit choice", () => {
+  const lead = "मैंने 4 दिन काम किया और ₹2000 कमाए। मैंने ₹1000 ";
+  const d = speechDraft({ received: "1000" }, lead + "एंड मंथ लिया।", "intake");
+  assert.deepEqual(
+    [d.gross, d.received, d.ambiguousPayment, d.paymentQuestion],
+    ["2000", null, true, "1000"],
+  );
+  for (const end of ["उधार लिया।", "लोन लिया।", "नहीं लिया।", "खर्च किया।"]) {
+    const x = speechDraft({}, lead + end, "intake");
+    assert.equal(x.received, null);
+    assert.equal(x.paymentQuestion, undefined);
+  }
+});

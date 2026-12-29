@@ -74,6 +74,12 @@ try {
     if (!Object.hasOwn(fixtures, action)) return route.abort();
     return route.fulfill({ json: fixtures[action] });
   });
+  async function stop() {
+    const button = p.locator(".is-recording");
+    await button.waitFor();
+    await p.waitForTimeout(750);
+    await button.click();
+  }
   const click = (s) => p.locator(s).first().click();
   const tab = (i) => p.locator(".tabs button").nth(i).click();
   const save = () => click("dialog .pill");
@@ -92,12 +98,11 @@ try {
     window.allowMic = true;
   });
   await click(".speak .provider button");
-  await p.getByText("Stop & review").click();
   await p.getByText("Discard recording").click();
+  await p.getByText("Tap to speak").waitFor();
   assert.deepEqual(posted, []);
   await click(".speak .provider button");
-  await p.getByText("Stop & review").click();
-  await p.getByText("Send to Sarvam", { exact: true }).click();
+  await stop();
   await p.getByText("Fictional test. Full day", { exact: false }).waitFor();
   assert.equal(await p.locator(".answer").count(), 0);
   await p.locator(".intake select").selectOption("full");
@@ -129,8 +134,7 @@ try {
     window.allowMic = true;
   });
   await click(".speak .provider button");
-  await p.getByText("रोकें और देखें").click();
-  await p.getByText("Sarvam को भेजें", { exact: true }).click();
+  await stop();
   await p.locator(".voice-check").waitFor();
   assert.match(await p.locator(".voice-check").innerText(), /कितने पूरे दिन/);
   await click(".submit-entry");
@@ -168,8 +172,7 @@ try {
     window.allowMic = true;
   });
   await click(".speak .provider button");
-  await p.getByText("Stop & review").click();
-  await p.getByText("Send to Sarvam", { exact: true }).click();
+  await stop();
   await p.locator(".receipts").waitFor();
   assert.equal(await p.locator("[name=receipt0]").inputValue(), "1000");
   assert.equal(await p.locator("[name=receipt1]").inputValue(), "500");
@@ -192,8 +195,7 @@ try {
     window.allowMic = true;
   });
   await click(".speak .provider button");
-  await p.getByText("Stop & review").click();
-  await p.getByText("Send to Sarvam", { exact: true }).click();
+  await stop();
   await p.locator("[name=fullDays]").waitFor();
   for (const [name, value] of Object.entries({
     fullDays: "5",
@@ -229,10 +231,7 @@ try {
       window.allowMic = true;
     });
     await click(".speak .provider button");
-    await p.getByText("Stop & review").click();
-    await p.locator(".provider audio[src^='blob:']").waitFor();
-    assert.equal(posted.length, before);
-    await p.getByText("Send to Sarvam", { exact: true }).click();
+    await stop();
     await p.locator(".intake.review").waitFor();
     assert.equal(posted.length, before + 1);
     assert.equal(await p.locator(".answer").count(), 0);
@@ -293,6 +292,43 @@ try {
   await p.locator(".answer").waitFor();
   assert.match(await p.locator(".answer").innerText(), /₹1,850/);
   console.log("Recovery draft after extraction error checked");
+  await playDraft(
+    "Maine 4 din kaam kiya aur ₹2000 kamaye aur maine ₹1000 advance liya.",
+    { full: "2000", received: "2000" },
+  );
+  assert.equal(await field("full").inputValue(), "500");
+  assert.equal(await field("received").inputValue(), "1000");
+  assert.match(await p.locator(".pay-chart").innerText(), /₹1,000/);
+  await p.getByText("+ Add dates", { exact: true }).click();
+  assert.equal(await p.locator(".date-fields .field-mic").count(), 8);
+  replay = {
+    status: 200,
+    json: { transcript: "4 December 2025", value: "2025-12-04" },
+  };
+  const before = posted.length;
+  await click(".date-fields .field-mic");
+  await stop();
+  await p.locator(".day-grid button.full").waitFor();
+  assert.equal(posted.length, before + 1);
+  assert.equal(
+    await p.locator("[type=date]").first().inputValue(),
+    "2025-12-04",
+  );
+  for (let i = 1; i < 4; i++)
+    await p
+      .locator("[type=date]")
+      .nth(i)
+      .fill("2025-12-0" + (4 + i));
+  assert.equal(await p.locator(".day-grid button.full").count(), 4);
+  assert.ok(await p.evaluate(() => document.body.scrollWidth <= innerWidth));
+  await click(".submit-entry");
+  await p.locator(".answer").waitFor();
+  assert.match(await p.locator(".answer").innerText(), /₹1,000/);
+  await click(".day-grid button.full");
+  assert.match(await p.locator(".selected-day").innerText(), /₹500/);
+  console.log(
+    "Gross wages, field voice, auto-send, live attendance and balance passed",
+  );
 } finally {
   await browser.close();
 }

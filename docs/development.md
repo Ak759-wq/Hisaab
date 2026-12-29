@@ -45,7 +45,7 @@ curl http://localhost:3000/api/status
 
 | Route | Input and provider activity |
 | --- | --- |
-| `POST /api/voice` | Stop recording manually. Recordings also stop as they approach the 1.5 MB upload limit. Sarvam may reject long clips. One transcription request, then one extraction request only after a usable transcript. |
+| `POST /api/voice` | Stopping sends the clip automatically. Single-field dictation uses one transcription request only. Recordings also stop as they approach the 1.5 MB upload limit. Sarvam may reject long clips. Whole entries use one transcription request, then one extraction request only after a usable transcript. |
 | `POST /api/document` | JPG, PNG or single-page PDF up to 4 MB. One submission, one to six status checks and one result fetch on success. |
 | `POST /api/tts` | One request for a new spoken summary of confirmed totals. |
 

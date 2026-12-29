@@ -1,7 +1,10 @@
+import { VoiceField, VoiceHint } from "./VoiceField";
+import { Attendance, PayChart } from "./Attendance";
 import type { useDevice } from "./device";
 import React, { useState, useRef, useEffect } from "react";
 import {
   Pencil,
+  CalendarDays,
   Plus,
   X,
   Trash2,
@@ -187,7 +190,11 @@ export default function Workspace({
       : "");
   const when = (r: Row) =>
     r.count
-      ? r.count + t(r.count === 1 ? " day · Undated" : " days · Undated", " दिन · बिना तारीख")
+      ? r.count +
+        t(
+          r.count === 1 ? " day · Undated" : " days · Undated",
+          " दिन · बिना तारीख",
+        )
       : date(r.date);
   const recordLine = (r: Row) =>
     [
@@ -519,6 +526,28 @@ export default function Workspace({
         })),
       );
   }
+  const dateShortcuts = undated.map(
+    (r, i) =>
+      r.count! <= 100 && (
+        <button
+          className="assign-dates"
+          key={i}
+          onClick={() => {
+            show("work", b.work.indexOf(r));
+            update(
+              Array.from({ length: r.count! }, () => ({
+                ...blank(),
+                kind: r.kind,
+                note: r.note,
+              })),
+            );
+          }}
+        >
+          <CalendarDays size={17} />
+          {t("Add dates to", "तारीखें जोड़ें")} · {r.count} × {kinds[r.kind]}
+        </button>
+      ),
+  );
   const changingRates =
     mode === "work" &&
     !!transcript &&
@@ -700,6 +729,9 @@ export default function Workspace({
                 </button>
               </aside>
             )}
+            {ready && <PayChart earned={v.earned} paid={v.paid} t={t} />}
+            <Attendance book={b} t={t} hi={hi} />
+            {dateShortcuts}
             <details>
               <summary>{t("How this is calculated", "गणना कैसे हुई")}</summary>
               {lines.map(([l, n]) => (
@@ -823,6 +855,15 @@ export default function Workspace({
                   t={t}
                   hi={hi}
                 />
+              )}
+              {tab === 0 && (
+                <>
+                  <Attendance book={b} t={t} hi={hi} />
+                  {dateShortcuts}
+                </>
+              )}
+              {tab === 2 && ready && (
+                <PayChart earned={v.earned} paid={v.paid} t={t} />
               )}
               {tab === 3 && !!undated.length && (
                 <aside>
@@ -1048,16 +1089,28 @@ export default function Workspace({
                   </button>
                 ) : (
                   <section className="share-review">
-                    <label>
-                      {t("Review and edit your message", "संदेश जाँचें और बदलें")}
-                      <textarea
-                        autoFocus
-                        rows={9}
-                        maxLength={3500}
-                        value={message}
-                        onChange={(e) => compose(e.target.value)}
-                      />
-                    </label>
+                    {!demo && <VoiceHint t={t} />}
+                    <VoiceField
+                      demo={demo}
+                      hi={hi}
+                      t={t}
+                      field="text"
+                      label={t("Add to message", "संदेश में जोड़ें")}
+                      setValue={(v) =>
+                        compose((message + "\n" + v).slice(0, 3500))
+                      }
+                    >
+                      <label>
+                        {t("Review and edit your message", "संदेश जाँचें और बदलें")}
+                        <textarea
+                          autoFocus
+                          rows={9}
+                          maxLength={3500}
+                          value={message}
+                          onChange={(e) => compose(e.target.value)}
+                        />
+                      </label>
+                    </VoiceField>
                     <p>
                       {t(
                         "WhatsApp will open with this text. The person you select will see these wage details if you send it.",
@@ -1135,6 +1188,7 @@ export default function Workspace({
                   save();
                 }}
               >
+                {!demo && <VoiceHint t={t} />}
                 {demo ? (
                   <small>{fiction}</small>
                 ) : (
@@ -1164,16 +1218,25 @@ export default function Workspace({
                   </aside>
                 )}
                 {mode === "setup" || transcript ? (
-                  <label>
-                    {site}
-                    <input
-                      maxLength={100}
-                      value={setup.site}
-                      onChange={(e) =>
-                        fields({ ...setup, site: e.target.value })
-                      }
-                    />
-                  </label>
+                  <VoiceField
+                    demo={demo}
+                    hi={hi}
+                    t={t}
+                    field="text"
+                    label={site}
+                    setValue={(v) => fields({ ...setup, site: v })}
+                  >
+                    <label>
+                      {site}
+                      <input
+                        maxLength={100}
+                        value={setup.site}
+                        onChange={(e) =>
+                          fields({ ...setup, site: e.target.value })
+                        }
+                      />
+                    </label>
+                  </VoiceField>
                 ) : (
                   <p>
                     {site} · {b.site || unknown}
@@ -1195,19 +1258,32 @@ export default function Workspace({
                       </p>
                     )}
                     {(["full", "half"] as const).map((k) => (
-                      <label key={k}>
-                        {kinds[k]} (₹)
-                        <input
-                          inputMode="decimal"
+                      <VoiceField
+                        key={k}
+                        demo={demo}
+                        hi={hi}
+                        t={t}
+                        field="amount"
+                        label={kinds[k]}
+                        setValue={(v) => fields({ ...setup, [k]: v })}
+                      >
+                        <label>
+                          {kinds[k]} (₹)
+                          <input
+                            inputMode="decimal"
 
-                          placeholder={unknown}
-                          maxLength={11}
-                          value={setup[k]}
-                          onChange={(e) =>
-                            fields({ ...setup, [k]: normalizeDigits(e.target.value) })
-                          }
-                        />
-                      </label>
+                            placeholder={unknown}
+                            maxLength={11}
+                            value={setup[k]}
+                            onChange={(e) =>
+                              fields({
+                                ...setup,
+                                [k]: normalizeDigits(e.target.value),
+                              })
+                            }
+                          />
+                        </label>
+                      </VoiceField>
                     ))}
                     <p>
                       {t(
@@ -1257,19 +1333,31 @@ export default function Workspace({
                       <fieldset key={i}>
                         {r.count !== undefined ? (
                           <>
-                            <label>
-                              {t("Number of days", "कुल दिन")}
-                              <input
-                                inputMode="numeric"
-                                required
-                                maxLength={4}
-                                value={r.count || ""}
-                                onChange={(e) => {
-                                  const count = normalizeDigits(e.target.value);
-                                  if (/^\d*$/.test(count)) patch(i, { count: Number(count) });
-                                }}
-                              />
-                            </label>
+                            <VoiceField
+                              demo={demo}
+                              hi={hi}
+                              t={t}
+                              field="count"
+                              label={t("Number of days", "कुल दिन")}
+                              setValue={(v) => patch(i, { count: Number(v) })}
+                            >
+                              <label>
+                                {t("Number of days", "कुल दिन")}
+                                <input
+                                  inputMode="numeric"
+                                  required
+                                  maxLength={4}
+                                  value={r.count || ""}
+                                  onChange={(e) => {
+                                    const count = normalizeDigits(
+                                      e.target.value,
+                                    );
+                                    if (/^\d*$/.test(count))
+                                      patch(i, { count: Number(count) });
+                                  }}
+                                />
+                              </label>
+                            </VoiceField>
                             {r.count > 0 &&
                               r.count <= 100 &&
                               rows.length === 1 && (
@@ -1295,69 +1383,111 @@ export default function Workspace({
                         ) : (
                           <>
                             {" "}
+                            <VoiceField
+                              demo={demo}
+                              hi={hi}
+                              t={t}
+                              field="date"
+                              label={t("Date", "तारीख") + " " + (i + 1)}
+                              setValue={(v) => patch(i, { date: v })}
+                            >
+                              <label>
+                                {day}
+                                {mode === "payments" &&
+                                  t(" (optional)", " (वैकल्पिक)")}
+                                <input
+                                  type="date"
+                                  required={mode !== "payments"}
+                                  value={r.date}
+                                  onChange={(e) =>
+                                    patch(i, { date: e.target.value })
+                                  }
+                                />
+                              </label>
+                            </VoiceField>
+                          </>
+                        )}
+                        <VoiceField
+                          demo={demo}
+                          hi={hi}
+                          t={t}
+                          field="kind"
+                          label={t("Type", "प्रकार") + " " + (i + 1)}
+                          setValue={(v) => patch(i, { kind: v })}
+                        >
+                          <label>
+                            {t("Type", "प्रकार")}
+                            <select
+                              required
+                              value={r.kind}
+                              onChange={(e) =>
+                                patch(i, { kind: e.target.value })
+                              }
+                            >
+                              <option value="">{t("Choose", "चुनें")}</option>
+                              {(mode === "payments"
+                                ? r.kind === "received"
+                                  ? ["received", "advance", "payment"]
+                                  : ["advance", "payment"]
+                                : r.count !== undefined
+                                  ? ["full", "half"]
+                                  : ["full", "half", "absent"]
+                              ).map((k) => (
+                                <option key={k} value={k}>
+                                  {kinds[k]}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        </VoiceField>
+                        {mode === "payments" && (
+                          <VoiceField
+                            demo={demo}
+                            hi={hi}
+                            t={t}
+                            field="amount"
+                            label={amount}
+                            setValue={(v) => patch(i, { amount: v })}
+                          >
                             <label>
-                              {day}
-                              {mode === "payments" &&
-                                t(" (optional)", " (वैकल्पिक)")}
+                              {amount}
                               <input
-                                type="date"
-                                required={mode !== "payments"}
-                                value={r.date}
+                                required
+                                inputMode="decimal"
+                                maxLength={11}
+                                value={r.amount}
                                 onChange={(e) =>
-                                  patch(i, { date: e.target.value })
+                                  patch(i, {
+                                    amount: normalizeDigits(e.target.value),
+                                  })
                                 }
                               />
                             </label>
-                          </>
-                        )}
-                        <label>
-                          {t("Type", "प्रकार")}
-                          <select
-                            required
-                            value={r.kind}
-                            onChange={(e) => patch(i, { kind: e.target.value })}
-                          >
-                            <option value="">{t("Choose", "चुनें")}</option>
-                            {(mode === "payments"
-                              ? r.kind === "received"
-                                ? ["received", "advance", "payment"]
-                                : ["advance", "payment"]
-                              : r.count !== undefined
-                                ? ["full", "half"]
-                                : ["full", "half", "absent"]
-                            ).map((k) => (
-                              <option key={k} value={k}>
-                                {kinds[k]}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                        {mode === "payments" && (
-                          <label>
-                            {amount}
-                            <input
-                              required
-                              inputMode="decimal"
-                              maxLength={11}
-                              value={r.amount}
-                              onChange={(e) =>
-                                patch(i, { amount: normalizeDigits(e.target.value) })
-                              }
-                            />
-                          </label>
+                          </VoiceField>
                         )}
                         {r.kind === "half" &&
                           !(mode === "work" ? setup.half : b.half) && (
                             <aside>{noRate}</aside>
                           )}
-                        <label>
-                          {note}
-                          <input
-                            maxLength={200}
-                            value={r.note}
-                            onChange={(e) => patch(i, { note: e.target.value })}
-                          />
-                        </label>
+                        <VoiceField
+                          demo={demo}
+                          hi={hi}
+                          t={t}
+                          field="text"
+                          label={note}
+                          setValue={(v) => patch(i, { note: v })}
+                        >
+                          <label>
+                            {note}
+                            <input
+                              maxLength={200}
+                              value={r.note}
+                              onChange={(e) =>
+                                patch(i, { note: e.target.value })
+                              }
+                            />
+                          </label>
+                        </VoiceField>
                         {rows.length > 1 && (
                           <button
                             type="button"
@@ -1370,6 +1500,19 @@ export default function Workspace({
                         )}
                       </fieldset>
                     ))}
+                    {mode === "work" && (
+                      <Attendance
+                        t={t}
+                        hi={hi}
+                        draft
+                        book={{
+                          ...b,
+                          full: transcript ? setup.full : b.full,
+                          half: transcript ? setup.half : b.half,
+                          work: rows,
+                        }}
+                      />
+                    )}
                     {index < 0 && (
                       <button
                         type="button"

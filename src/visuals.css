@@ -1,0 +1,257 @@
+.voice-field {
+  position: relative;
+  min-width: 0;
+}
+.voice-field:has(.voice-control) label {
+  padding-top: 6px;
+  line-height: 1.45;
+  min-height: 36px;
+}
+.voice-field:has(.voice-control) label:before {
+  content: "";
+  float: right;
+  width: 42px;
+  height: 34px;
+}
+.voice-field:has(.voice-control) :is(input, select, textarea) {
+  clear: both;
+}
+.voice-field .field-mic,
+.month-nav button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #103ea8;
+  background: #e7efff;
+  border-radius: 50%;
+  padding: 0;
+  width: 36px;
+  min-height: 36px;
+  height: 36px;
+  margin: 0;
+}
+.voice-field .field-mic {
+  position: absolute;
+  right: 0;
+  top: 0;
+}
+.voice-field .field-mic:hover {
+  background: #d2e3ff;
+}
+.voice-field .field-mic.is-recording {
+  background: #ac2d18;
+  color: white;
+}
+.voice-control [role="status"],
+.mic-hint,
+.insight p {
+  font-size: 14px;
+  line-height: 1.5;
+  color: #455d7d;
+  overflow-wrap: anywhere;
+}
+.voice-control [role="status"] {
+  margin: 4px 0;
+  padding: 6px;
+  background: #fff4d9;
+  border-radius: 8px;
+}
+.voice-control .cancel-voice,
+.provider .cancel-voice {
+  display: block;
+  font-size: 14px;
+  text-decoration: underline;
+  margin: 6px 0;
+}
+.insight {
+  background: #f6f9ff;
+  border: 1px solid #d6e2f5;
+  border-radius: 18px;
+  padding: clamp(12px, 2vw, 22px);
+  margin: 18px 0;
+  color: #142f60;
+  font-size: 15px;
+  text-align: left;
+  container-type: inline-size;
+}
+.insight .insight-head,
+.insight .selected-day,
+.month-nav,
+.chart-key,
+.chart-key span,
+.insight-head strong {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.insight-head b,
+.selected-day b {
+  color: #0b42b2;
+  font-size: 18px;
+}
+.insight p {
+  margin: 10px 0 0;
+}
+.split-bar {
+  display: flex;
+  border-radius: 9px;
+  background: #1146b3;
+  overflow: hidden;
+  height: 11px;
+  margin: 14px 0 10px;
+}
+.split-bar i,
+.chart-key i {
+  background: #128272;
+  transition: width 0.25s;
+}
+.chart-key {
+  justify-content: flex-start;
+  gap: 8px 18px;
+  font-size: 14px;
+}
+.chart-key i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+.chart-key span + span i,
+.attendance i.full {
+  background: #1146b3;
+}
+.attendance i.half {
+  background: #e39621;
+}
+.attendance i.absent {
+  background: #b64d44;
+}
+.month-nav {
+  margin: 18px 0 10px;
+  border-top: 1px solid #d7e3f5;
+  padding-top: 12px;
+}
+.day-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+  text-align: center;
+  align-items: stretch;
+}
+.day-grid > small {
+  font-size: 12px;
+  color: #516385;
+}
+.day-grid > span,
+.day-grid > button {
+  display: grid;
+  align-content: center;
+  padding: 4px 0;
+  min-height: 38px;
+  font-size: 14px;
+  color: #73839d;
+  border-radius: 9px;
+  margin: 0;
+}
+.day-grid button.full {
+  background: #1649b5;
+  color: white;
+}
+.day-grid button.half {
+  background: #ffdfa2;
+  color: #673808;
+}
+.day-grid button.absent {
+  background: #fbe3df;
+  color: #842b23;
+}
+.day-grid button[aria-pressed="true"] {
+  outline: 2px solid #17294b;
+  outline-offset: 1px;
+}
+.day-grid button small {
+  font-size: 11px;
+  color: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.selected-day {
+  margin-top: 12px;
+  border-top: 1px solid #d7e3f5;
+  padding-top: 10px;
+}
+@container (max-width:430px) {
+  .day-grid button small {
+    display: none;
+  }
+  .month-nav strong {
+    font-size: 13px;
+  }
+  .day-grid {
+    gap: 3px;
+  }
+  .chart-key {
+    gap: 5px 10px;
+  }
+}
+@media (max-width: 540px) {
+  .date-fields {
+    grid-template-columns: minmax(0, 1fr) 36px;
+  }
+  .date-fields .voice-field:first-child {
+    grid-column: 1/-1;
+  }
+  .two-fields:has(.voice-control) {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}
+.workspace .day-grid button.full,
+.workspace .voice-field button.field-mic.is-recording {
+  color: white;
+}
+.workspace .day-grid button.half {
+  color: #673808;
+}
+.workspace .day-grid button.absent {
+  color: #842b23;
+}
+.workspace .voice-field .field-mic {
+  margin: 0;
+}
+
+.workspace .assign-dates {
+  display: flex;
+  gap: 6px;
+  margin: 8px 0;
+  font-size: 14px;
+  background: #eaf2ff;
+  padding: 8px 12px;
+  border-radius: 12px;
+}
+.workspace .voice-field .field-mic {
+  min-height: 36px;
+}
+.workspace .voice-field label {
+  margin-top: 0;
+}
+.workspace .voice-field:has(.voice-control) label:before {
+  height: 32px;
+}
+.workspace .voice-field input,
+.workspace .voice-field select {
+  margin-top: 10px;
+}
+.day-grid button {
+  gap: 1px;
+}
+.intake aside button {
+  display: flex;
+  margin-top: 8px;
+  padding: 6px 12px;
+  border: 1px solid #e5b86d;
+  border-radius: 10px;
+  background: white;
+}

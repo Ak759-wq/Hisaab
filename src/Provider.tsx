@@ -1,15 +1,10 @@
 import React, { useState, useRef, useEffect } from "react";
-import {
-  Mic,
-  Send,
-  ScanLine,
-  Volume2,
-  Square,
-  LoaderCircle,
-} from "lucide-react";
+import { Mic, ScanLine, Volume2, Square, LoaderCircle } from "lucide-react";
 import type { T } from "./main";
 import type { Row } from "./ledger";
 export type Draft = {
+  gross?: string;
+  value?: string;
   fullDays?: number;
   halfDays?: number;
   received?: string;
@@ -36,7 +31,26 @@ type Caps = {
   document: boolean;
   tts: boolean;
 };
+let active: AbortController | undefined;
+let status: Promise<Caps> | undefined;
+function capabilities() {
+  if (!status) {
+    status = fetch("/api/status", { signal: AbortSignal.timeout(8000) }).then(
+      (r) => {
+        if (!r.ok) throw Error();
+        return r.json();
+      },
+    );
+    setTimeout(() => {
+      status = undefined;
+    }, 15000);
+  }
+  return status;
+}
 export default function Provider({
+  field,
+  title,
+  apply,
   context,
   t,
   hi,
@@ -44,6 +58,9 @@ export default function Provider({
   summary,
   scan = false,
 }: {
+  field?: string;
+  title?: string;
+  apply?: (v: string) => boolean;
   context: string;
   t: T;
   hi: boolean;
@@ -55,17 +72,12 @@ export default function Provider({
     [busy, set] = useState(""),
     [msg, say] = useState(""),
     [recording, rec] = useState(false),
-    [clip, setClip] = useState<Blob | null>(null),
     [elapsed, tick] = useState(0),
     [audio, play] = useState(""),
     [script, caption] = useState("");
-  const preview = useRef<HTMLAudioElement>(null);
-  useEffect(() => {
-    if (!clip || !preview.current) return;
-    const url = URL.createObjectURL(clip);
-    preview.current.src = url;
-    return () => URL.revokeObjectURL(url);
-  }, [clip]);
+  const latest = useRef(apply);
+  latest.current = apply;
+  const discard = useRef(false);
   const mic = useRef<MediaRecorder | null>(null),
     alive = useRef(true),
     picker = useRef<HTMLInputElement>(null),
@@ -83,18 +95,13 @@ export default function Provider({
   const mode = summary ? "tts" : scan ? "document" : "voice";
   useEffect(() => {
     const control = abort.current;
-    fetch("/api/status", {
-      signal: AbortSignal.any([control.signal, AbortSignal.timeout(8000)]),
-    })
-      .then((r) => {
-        if (!r.ok) throw Error();
-        return r.json();
-      })
+    capabilities()
       .then(cap)
       .catch(() => cap(null));
     return () => {
       alive.current = false;
       control.abort();
+      if (active === control) active = undefined;
       mic.current?.stream.getTracks().forEach((x) => x.stop());
     };
   }, []);
@@ -111,6 +118,15 @@ export default function Provider({
         )
       : t("Voice input is not configured.", "आवाज़ की सुविधा सेट अप नहीं है।");
   async function send(file?: Blob) {
+    if (file && !file.size) {
+      say(
+        t(
+          "No audio captured. Speak for a moment before stopping.",
+          "आवाज़ नहीं मिली। रोकने से पहले कुछ देर बोलें।",
+        ),
+      );
+      return;
+    }
     if (file && (!file.size || file.size > (scan ? 4000000 : 1500000))) {
       say(
         !scan
@@ -138,6 +154,7 @@ export default function Provider({
       form.append("file", file);
       form.append("language", language);
       form.append("context", context);
+      if (field) form.append("field", field);
     }
     try {
       const response = await fetch("/api/" + mode, {
@@ -211,6 +228,22 @@ export default function Provider({
         say([data.transcript, reason, manual].filter(Boolean).join(" "));
         return;
       }
+      if (field) {
+        const ok = !!data.value && latest.current?.(data.value);
+        say(
+          (data.transcript || "") +
+            " · " +
+            (ok
+              ? t("Check this value", "मान जाँचें")
+              : field === "date"
+                ? t(
+                    "Say day, month and year, e.g. 4 December 2025.",
+                    "दिन, महीना और साल बोलें, जैसे 4 दिसंबर 2025।",
+                  )
+                : t("Check the field or type it.", "जाँचें या खुद भरें।")),
+        );
+        return;
+      }
       if (summary) {
         if (!data.audio) throw Error();
         const url = "data:audio/wav;base64," + data.audio;
@@ -254,6 +287,12 @@ export default function Provider({
       if (mic.current?.state === "recording") mic.current.stop();
       return;
     }
+    if (active)
+      return say(
+        t("Finish the other recording first.", "पहले दूसरी रिकॉर्डिंग पूरी करें।"),
+      );
+    active = abort.current;
+    discard.current = false;
     let stream: MediaStream | undefined;
     try {
       say("");
@@ -298,13 +337,20 @@ export default function Provider({
       m.onstop = () => {
         m.stream.getTracks().forEach((x) => x.stop());
         rec(false);
-        if (alive.current && !failed)
-          setClip(new Blob(chunks, { type: mimeType.split(";")[0] }));
+        const release = () => {
+          if (active === abort.current) active = undefined;
+        };
+        if (alive.current && !failed && !discard.current)
+          void send(new Blob(chunks, { type: mimeType.split(";")[0] })).finally(
+            release,
+          );
+        else release();
       };
       m.start(500);
       tick(0);
       rec(true);
     } catch {
+      if (active === abort.current) active = undefined;
       stream?.getTracks().forEach((x) => x.stop());
       say(t("Microphone unavailable. ", "माइक उपलब्ध नहीं है। ") + manual);
     } finally {
@@ -313,32 +359,28 @@ export default function Provider({
   }
   const Icon = busy
     ? LoaderCircle
-    : clip
-      ? Send
-      : recording
-        ? Square
-        : summary
-          ? Volume2
-          : scan
-            ? ScanLine
-            : Mic;
-  const intake = context === "intake";
-  const label = clip
-    ? t("Send to Sarvam", "Sarvam को भेजें")
     : recording
-      ? t("Stop & review", "रोकें और देखें")
-      : intake
-        ? busy ||
-          (!caps?.voice
-            ? t("Voice unavailable", "आवाज़ उपलब्ध नहीं")
-            : t("Tap to speak", "बोलने के लिए दबाएँ"))
-        : summary
-          ? t("Listen to my hisaab", "मेरा हिसाब सुनें")
-          : scan
-            ? t("Upload attendance sheet", "हाज़िरी शीट अपलोड करें")
-            : context === "work"
-              ? t("Speak to add work", "बोलकर काम जोड़ें")
-              : t("Speak to fill in details", "बोलकर जानकारी भरें");
+      ? Square
+      : summary
+        ? Volume2
+        : scan
+          ? ScanLine
+          : Mic;
+  const intake = context === "intake";
+  const label = recording
+    ? t("Stop & send", "रोकें और भेजें")
+    : intake
+      ? busy ||
+        (!caps?.voice
+          ? t("Voice unavailable", "आवाज़ उपलब्ध नहीं")
+          : t("Tap to speak", "बोलने के लिए दबाएँ"))
+      : summary
+        ? t("Listen to my hisaab", "मेरा हिसाब सुनें")
+        : scan
+          ? t("Upload attendance sheet", "हाज़िरी शीट अपलोड करें")
+          : context === "work"
+            ? t("Speak to add work", "बोलकर काम जोड़ें")
+            : t("Speak to fill in details", "बोलकर जानकारी भरें");
   const info = intake
     ? t("Ready · 1.5 MB per recording", "तैयार · प्रति रिकॉर्डिंग 1.5 MB")
     : summary
@@ -352,9 +394,45 @@ export default function Provider({
             "4 MB तक की JPG, PNG या एक पन्ने की PDF Sarvam को भेजें।",
           )
         : t(
-            "Send your recording to Sarvam (1.5 MB max). Include the day, month and year.",
-            "1.5 MB तक की रिकॉर्डिंग Sarvam को भेजें। पूरा दिन, महीना और साल बोलें।",
+            "Stopping sends audio to Sarvam (1.5 MB max). Include day, month and year.",
+            "रोकते ही रिकॉर्डिंग Sarvam को जाएगी (1.5 MB तक)। पूरा दिन, महीना और साल बोलें।",
           );
+  const cancel = recording && (
+    <button
+      className="cancel-voice"
+      type="button"
+      onClick={() => {
+        discard.current = true;
+        if (mic.current?.state === "recording") mic.current.stop();
+      }}
+    >
+      {t("Discard recording", "रिकॉर्डिंग हटाएँ")}
+    </button>
+  );
+  if (field) {
+    const name = recording
+      ? label
+      : (!caps?.voice ? missing + " " : "") + t("Speak · ", "बोलें · ") + title;
+    return (
+      <div className="voice-control">
+        <button
+          className={"field-mic " + (recording ? "is-recording" : "")}
+          type="button"
+          aria-label={name}
+          title={name}
+          disabled={!!busy || !caps?.voice}
+          onClick={speak}
+        >
+          <Icon size={17} className={busy ? "animate-spin" : ""} />
+        </button>
+        {(msg || busy || recording) && (
+          <div role="status">
+            {recording ? label + " · " + elapsed + "s" : busy || msg} {cancel}
+          </div>
+        )}
+      </div>
+    );
+  }
   return (
     <div className={"provider " + (caps?.[mode] ? "" : "unavailable")}>
       <div className="tool-row">
@@ -370,10 +448,7 @@ export default function Provider({
                       manual
                   : missing + " " + manual,
               );
-            if (clip) {
-              setClip(null);
-              send(clip);
-            } else if (scan) picker.current?.click();
+            if (scan) picker.current?.click();
             else if (!summary) speak();
             else if (audio) player.current?.play().catch(() => say(manual));
             else send();
@@ -401,25 +476,7 @@ export default function Provider({
                     : missing}
         </p>
       </div>
-      {clip && (
-        <>
-          <audio
-            controls
-            preload="metadata"
-            ref={preview}
-            aria-label={t("Review recording", "रिकॉर्डिंग सुनें")}
-          />
-          <button
-            type="button"
-            onClick={() => {
-              setClip(null);
-              say("");
-            }}
-          >
-            {t("Discard recording", "रिकॉर्डिंग हटाएँ")}
-          </button>
-        </>
-      )}
+      {cancel}
       {scan && (
         <input
           type="file"

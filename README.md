@@ -54,7 +54,7 @@ Use the **Fictional demo** menu above the worksite name to switch cases.
 
 ## From speech to a wage record
 
-Choose **Tell us about your work** on the home page to start an empty personal record. Allow microphone access, record a short description and listen back before submitting it. **Enter manually** is available if you prefer to type.
+Choose **Tell us about your work** on the home page to start an empty personal record. Allow microphone access, record a short description and tap **Stop & send**. Stopping uploads the recording automatically. Choose **Discard recording** while recording to cancel. **Enter manually** is available if you prefer to type.
 
 > मैंने पाँच दिन काम किया। मेरी दिहाड़ी सात सौ रुपये थी। मुझे दो हज़ार रुपये एडवांस मिले।
 >
@@ -63,6 +63,10 @@ Choose **Tell us about your work** on the home page to start an empty personal r
 The review screen shows the transcript alongside editable fields. For this example, check that the draft has **5 full days**, a **₹700 daily rate** and **₹2,000 received**. The speaker gave no worksite or calendar dates, so those details can stay blank.
 
 After confirmation, the estimated balance is **5 × ₹700 − ₹2,000 = ₹1,500**. This example has no half-day. Adding one at a confirmed ₹350 brings the balance to the ₹1,850 shown in the Green Park demo.
+
+Use the microphone next to an individual field to change just that value. For a date, say the day, month and year together. You can always use the keyboard or calendar picker.
+
+If you say “I worked four days and earned ₹2,000. I received ₹1,000 in advance,” the draft separates earnings from receipts. It shows a calculated average of ₹500 per full day and ₹1,000 remaining. Check that the same rate applies before saving.
 
 ### Why the review step matters
 
@@ -77,6 +81,10 @@ Select **हिन्दी** to continue in Hindi. The same record stays open w
 | मेरा हिसाब · Wage breakdown | रिकॉर्ड मिलाएँ · Attendance check |
 | :---: | :---: |
 | <img src="docs/screenshots/hindi-balance.png" width="300" alt="Hindi mobile wage summary with an estimated balance of ₹1,850"> | <img src="docs/screenshots/hindi-comparison.png" width="300" alt="Hindi mobile comparison showing a full day and an absence on 4 December"> |
+
+### Read the attendance calendar
+
+Open **My Work** or your balance to see the mix of full days, half-days and absences. Pick a coloured date to see that day’s earnings. The arrows move between months with recorded work. Grey dates have no entry. Use **Add dates to** on an undated total to replace it with dated entries without adding extra earnings.
 
 ### Keep a copy or share a summary
 

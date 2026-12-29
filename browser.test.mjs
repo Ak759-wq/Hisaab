@@ -100,7 +100,7 @@ for (const hi of [false, true]) {
   await check(hi ? "बताइए आपने कहाँ काम किया" : "Tell me where you worked");
   await p.locator(".manual-entry").focus();
   await p.keyboard.press("Enter");
-  assert.equal(await p.locator(".intake input").count(), 6);
+  assert.equal(await p.locator(".intake input").count(), 7);
   for (const input of await p.locator(".intake input").all())
     assert.equal(await input.inputValue(), "");
   const fill = async (name, value) =>
@@ -147,7 +147,7 @@ for (const hi of [false, true]) {
   assert.equal(await p.evaluate(() => window.reviewedURL), undefined);
   const edited = msg + "\n" + (hi ? "सही है?" : "Please check & confirm");
   await area.fill(edited);
-  await click(".share-review button");
+  await click(".share-review > button");
   const target = new URL(await p.evaluate(() => window.reviewedURL));
   assert.equal(target.origin, "https://wa.me");
   assert.equal(target.searchParams.get("text"), edited);
@@ -160,7 +160,7 @@ for (const hi of [false, true]) {
   assert.equal(await p.locator(".comparison").count(), 0);
   await tab(0);
   await click(".line button");
-  await click("fieldset button");
+  await click("fieldset > button");
   assert.equal(await p.locator("dialog input[type=date]").count(), 5);
   for (let i = 0; i < 5; i++)
     await p
