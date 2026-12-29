@@ -175,6 +175,15 @@ async function handle(request, usage) {
     form.append("model", "saaras:v4");
     form.append("language_code", language.data);
     form.append("mode", "transcribe");
+    // Saaras v4 expects one JSON array in the multipart request. Keep
+    // hints independent of the record and away from bare amounts and dates.
+    const purposeName = purpose.data;
+    const terms = [];
+    if (["intake", "payments"].includes(purposeName))
+      terms.push("एडवांस", "advance", "अग्रिम", "बकाया", "payment");
+    if (["intake", "work", "setup"].includes(purposeName))
+      terms.push("दिहाड़ी", "मज़दूरी", "daily rate", "half day", "हाज़िरी");
+    if (terms.length) form.append("keyterms", JSON.stringify(terms));
     intake = purpose.data === "intake";
     transcript = z
       .string()

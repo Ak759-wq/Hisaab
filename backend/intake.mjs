@@ -118,7 +118,7 @@ const planned =
 const unclearMoney =
   /\b(?:should have|could have|would have|supposed to|meant to|yet to|expected|shortfall|less than|more than|short by|no (?:advance|payment|money|wages?)|loan|borrowed|still waiting|didn['’]t|haven['’]t|hasn['’]t|not received|did not|no money|not been paid)\b|अधिक मिले|ज़्यादा मिले|ज्यादा मिले|कम मिले|उधार|मिलना था|नहीं मिला/u;
 const pending =
-  /मिलने (?:हैं|है|थे|था|वाले|वाला)|मिलना|मिलेगा|मिलेंगे|बाकी|बकाया|देना है|नहीं मिल|नही मिल|\b(?:nhi|nahi|nahin)\b|\b(?:i|we) (?:paid|spent|gave|sent)\b|\b(?:milega|milenge|milna|milne|will|promised|pending|unpaid|due|owed|expecting|not yet|to receive|haven't|never|not paid)\b/u;
+  /नहीं लि(?:या|ए)|नही लि(?:या|ए)|मिलने (?:हैं|है|थे|था|वाले|वाला)|मिलना|मिलेगा|मिलेंगे|बाकी|बकाया|देना है|नहीं मिल|नही मिल|\b(?:nhi|nahi|nahin)\b|\b(?:i|we) (?:paid|spent|gave|sent)\b|\b(?:milega|milenge|milna|milne|will|promised|pending|unpaid|due|owed|expecting|not yet|to receive|haven't|never|not paid)\b/u;
 export const futureWork = (text) => planned.test(text);
 // Corrections may mention both amounts. Neither is a separate receipt.
 const correction =
@@ -134,7 +134,12 @@ export function intakeFields(text, data, grounded) {
     .replace(/(\d)\s*\/\s*day\b/g, "$1 per day")
     .replace(/(\d)\s*\/\s*दिन/gu, "$1 प्रति दिन")
     .replace(/\bmaine\b/g, "मैंने")
-    .replace(/\badvance (?:liya|lia|liye)\b/g, "एडवांस लिया")
+    .replace(
+      /\badvance\b(?= (?:liya\b|lia\b|liye\b|लिया|लिए|ली|मिले|मिला))/gu,
+      "एडवांस",
+    )
+    .replace(/(एडवांस|अग्रिम) (?:liya|lia|liye)\b/gu, "$1 लिया")
+    .replace(/(कमाए|कमाये|कमाया|\bkamaye) (?=मैंने ₹?\d)/gu, "$1। ")
     .replace(/डेली (?:रेट|वेज)/gu, "दैनिक दर")
     .replace(/(?:मेरी |मेरा )?दैनिक (?=₹?\d+(?: रुपये)? (?:थी|है))/gu, "दैनिक दर ")
     .replace(
@@ -304,7 +309,10 @@ export function intakeFields(text, data, grounded) {
     grossClauses.length === 1 &&
     !planned.test(normalized) &&
     !correction.test(normalized) &&
-    !/\b(?:not|would|could|should|if)\b|नहीं|अगर/u.test(normalized)
+    // Negating a separate advance does not retract the stated earnings.
+    !/\b(?:not|would|could|should|if)\b|नहीं|अगर/u.test(
+      normalized.replace(/(?:एडवांस|अग्रिम) नहीं (?:लिया|लिए|मिला|मिले)/gu, ""),
+    )
       ? grossClauses[0]
       : undefined;
   const moneyMentions = sentences.filter(

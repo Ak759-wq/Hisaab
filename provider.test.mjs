@@ -785,6 +785,7 @@ for (const [field, transcript, expected] of [
     f.set("context", "field");
     f.set("field", field);
     const r = await request("voice", f);
+    assert.equal(calls[0].options.body.has("keyterms"), false);
     assert.equal(r.status, 200);
     assert.deepEqual(
       calls.map((c) => c.path),
@@ -817,3 +818,48 @@ test("uncertain advance after gross pay requires an explicit choice", () => {
     assert.equal(x.paymentQuestion, undefined);
   }
 });
+
+for (const [spoken, expected] of [
+  ["एडवांस लिया", "1000"],
+  ["advance लिया", "1000"],
+  ["एडवांस liya", "1000"],
+  ["advance liya", "1000"],
+  ["एंड मंथ लिया", null],
+  ["एडवांस नहीं लिया", null],
+  ["एडवांस मिलने हैं", null],
+])
+  test("Saaras wage vocabulary and safe confirmation: " + spoken, async (t) => {
+    const { calls, fixtures } = offline(t);
+    const transcript =
+      "मैंने 4 दिन काम किया और ₹2000 कमाए मैंने ₹1000 " + spoken + "।";
+    fixtures["/speech-to-text"] = { transcript };
+    fixtures["/v2/chat/completions"] = {
+      choices: [
+        {
+          message: {
+            content: JSON.stringify({ received: "1000", fullDays: 4 }),
+          },
+        },
+      ],
+    };
+    const f = audio();
+    f.set("context", "intake");
+    f.set("language", "hi-IN");
+    const res = await request("voice", f);
+    assert.equal(res.status, 200);
+    const draft = await res.json();
+    assert.deepEqual(
+      calls.map((c) => c.path),
+      ["/speech-to-text", "/v2/chat/completions"],
+    );
+    const hints = calls[0].options.body.getAll("keyterms");
+    assert.equal(hints.length, 1);
+    const terms = JSON.parse(hints[0]);
+    assert.ok(["advance", "एडवांस", "दिहाड़ी"].every((k) => terms.includes(k)));
+    assert.ok(terms.every((k) => !/[0-9०-९]/.test(k)));
+    assert.equal(draft.gross, "2000");
+    assert.equal(draft.transcript, transcript);
+    assert.equal(draft.received, expected);
+    if (spoken === "एंड मंथ लिया") assert.equal(draft.paymentQuestion, "1000");
+    else assert.equal(draft.paymentQuestion, undefined);
+  });
