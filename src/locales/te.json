@@ -332,5 +332,7 @@
   "I confirm my total received was ₹": "నేను అందుకున్న మొత్తం ₹",
   "Balance": "బ్యాలెన్స్",
   "My balance": "నా బ్యాలెన్స్",
-  "Total earnings": "మొత్తం ఆదాయాలు"
+  "Total earnings": "మొత్తం ఆదాయాలు",
+  "Check connection again": "కనెక్షన్ మళ్లీ తనిఖీ చేయండి",
+  "Couldn’t check the connection. Try again or enter details manually.": "కనెక్షన్ తనిఖీ చేయలేకపోయాం. మళ్లీ ప్రయత్నించండి లేదా వివరాలు నమోదు చేయండి."
 }

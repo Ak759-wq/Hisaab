@@ -1,5 +1,17 @@
-import React, { useState, useRef, useEffect } from "react";
-import { Mic, ScanLine, Volume2, Square, LoaderCircle } from "lucide-react";
+import React, {
+  useSyncExternalStore,
+  useState,
+  useRef,
+  useEffect,
+} from "react";
+import {
+  RefreshCw,
+  Mic,
+  ScanLine,
+  Volume2,
+  Square,
+  LoaderCircle,
+} from "lucide-react";
 import type { T } from "./main";
 import type { Row } from "./ledger";
 export type Draft = {
@@ -33,21 +45,77 @@ type Caps = {
   tts: boolean;
 };
 let active: AbortController | undefined;
-let status: Promise<Caps> | undefined;
-function capabilities() {
-  if (!status) {
-    status = fetch("/api/status", { signal: AbortSignal.timeout(8000) }).then(
-      (r) => {
-        if (!r.ok) throw Error();
-        return r.json();
-      },
-    );
-    setTimeout(() => {
-      status = undefined;
-    }, 15000);
-  }
-  return status;
+// All field mics share one status check. Never retry a recording or a paid POST.
+let availability: Caps | null | undefined;
+let checking = false,
+  expires = 0;
+const listeners = new Set<() => void>();
+function publish(next: Caps | null | undefined) {
+  availability = next;
+  listeners.forEach((notify) => notify());
 }
+async function readStatus(): Promise<Caps> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
+  try {
+    const response = await fetch("/api/status", {
+      cache: "no-store",
+      signal: controller.signal,
+    });
+    if (!response.ok) throw Error();
+    const result = await response.json();
+    if (
+      !["voice", "document", "tts"].every(
+        (key) => typeof result?.[key] === "boolean",
+      )
+    )
+      throw Error();
+    return result;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+async function checkStatus() {
+  if (checking) return;
+  checking = true;
+  if (!availability) publish(undefined);
+  try {
+    let result;
+    try {
+      result = await readStatus();
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, 750));
+      if (!listeners.size) return;
+      result = await readStatus();
+    }
+    expires = Date.now() + 15000;
+    publish(result);
+  } catch {
+    expires = 0;
+    if (!availability) publish(null);
+  } finally {
+    checking = false;
+  }
+}
+function recoverStatus() {
+  if (availability === null) void checkStatus();
+}
+function subscribeStatus(notify: () => void) {
+  listeners.add(notify);
+  if (listeners.size === 1) {
+    window.addEventListener("online", recoverStatus);
+    window.addEventListener("focus", recoverStatus);
+  }
+  if (Date.now() >= expires) void checkStatus();
+  return () => {
+    listeners.delete(notify);
+    if (!listeners.size) {
+      window.removeEventListener("online", recoverStatus);
+      window.removeEventListener("focus", recoverStatus);
+    }
+  };
+}
+const getStatus = () => availability;
 export default function Provider({
   field,
   title,
@@ -69,7 +137,7 @@ export default function Provider({
   summary?: Summary;
   scan?: boolean;
 }) {
-  const [caps, cap] = useState<Caps | null>(),
+  const caps = useSyncExternalStore(subscribeStatus, getStatus),
     [busy, set] = useState(""),
     [msg, say] = useState(""),
     [recording, rec] = useState(false),
@@ -96,9 +164,7 @@ export default function Provider({
   const mode = summary ? "tts" : scan ? "document" : "voice";
   useEffect(() => {
     const control = abort.current;
-    capabilities()
-      .then(cap)
-      .catch(() => cap(null));
+
     return () => {
       alive.current = false;
       control.abort();
@@ -358,15 +424,19 @@ export default function Provider({
       set("");
     }
   }
-  const Icon = busy
-    ? LoaderCircle
-    : recording
-      ? Square
-      : summary
-        ? Volume2
-        : scan
-          ? ScanLine
-          : Mic;
+  const retryLabel = t("Check connection again", "कनेक्शन फिर जाँचें");
+  const Icon =
+    caps === null
+      ? RefreshCw
+      : busy
+        ? LoaderCircle
+        : recording
+          ? Square
+          : summary
+            ? Volume2
+            : scan
+              ? ScanLine
+              : Mic;
   const intake = context === "intake";
   const label = recording
     ? t("Stop & send", "रोकें और भेजें")
@@ -411,9 +481,14 @@ export default function Provider({
     </button>
   );
   if (field) {
-    const name = recording
-      ? label
-      : (!caps?.voice ? missing + " " : "") + t("Speak · ", "बोलें · ") + title;
+    const name =
+      caps === null
+        ? retryLabel
+        : recording
+          ? label
+          : (!caps?.voice ? missing + " " : "") +
+            t("Speak · ", "बोलें · ") +
+            title;
     return (
       <div className="voice-control">
         <button
@@ -421,8 +496,8 @@ export default function Provider({
           type="button"
           aria-label={name}
           title={name}
-          disabled={!!busy || !caps?.voice}
-          onClick={speak}
+          disabled={!!busy || caps === undefined || caps?.voice === false}
+          onClick={caps === null ? recoverStatus : speak}
         >
           <Icon size={17} className={busy ? "animate-spin" : ""} />
         </button>
@@ -435,20 +510,21 @@ export default function Provider({
     );
   }
   return (
-    <div className={"provider " + (caps?.[mode] ? "" : "unavailable")}>
+    <div
+      className={
+        "provider " + (caps === null || caps?.[mode] ? "" : "unavailable")
+      }
+    >
       <div className="tool-row">
         <button
           className={"button " + (recording ? "is-recording" : "")}
           type="button"
-          disabled={!!busy || caps === undefined || !!(intake && !caps?.voice)}
+          disabled={
+            !!busy || caps === undefined || !!(intake && caps?.voice === false)
+          }
           onClick={() => {
-            if (!caps?.[mode])
-              return say(
-                caps === null
-                  ? t("Cannot reach the service. ", "सेवा नहीं मिल रही। ") +
-                      manual
-                  : missing + " " + manual,
-              );
+            if (caps === null) return recoverStatus();
+            if (!caps?.[mode]) return say(missing + " " + manual);
             if (scan) picker.current?.click();
             else if (!summary) speak();
             else if (audio) player.current?.play().catch(() => say(manual));
@@ -456,7 +532,11 @@ export default function Provider({
           }}
         >
           <Icon size={19} className={busy ? "motion-safe:animate-spin" : ""} />
-          {label}
+          {caps === null
+            ? retryLabel
+            : caps === undefined
+              ? t("Checking availability…", "उपलब्धता जाँच रहे हैं…")
+              : label}
         </button>
         <p role="status">
           {recording
@@ -471,7 +551,10 @@ export default function Provider({
               : caps === undefined
                 ? t("Checking availability…", "उपलब्धता जाँच रहे हैं…")
                 : caps === null
-                  ? t("Service unavailable.", "सेवा उपलब्ध नहीं है।")
+                  ? t(
+                      "Couldn’t check the connection. Try again or enter details manually.",
+                      "कनेक्शन जाँच नहीं पाए। फिर कोशिश करें या जानकारी खुद भरें।",
+                    )
                   : caps[mode]
                     ? info
                     : missing}

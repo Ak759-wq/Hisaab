@@ -332,5 +332,7 @@
   "I confirm my total received was ₹": "நான் பெற்ற மொத்த மதிப்பு ₹",
   "Balance": "இருப்பு",
   "My balance": "என் இருப்பு",
-  "Total earnings": "மொத்த வருவாய்"
+  "Total earnings": "மொத்த வருவாய்",
+  "Check connection again": "இணைப்பை மீண்டும் சரிபார்க்கவும்",
+  "Couldn’t check the connection. Try again or enter details manually.": "இணைப்பைச் சரிபார்க்க முடியவில்லை. மீண்டும் முயலவும் அல்லது விவரங்களை உள்ளிடவும்."
 }
