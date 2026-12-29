@@ -133,9 +133,13 @@ export function speechDraft(raw, transcript, mode) {
   return {
     ...(intake
       ? {
-          fullDays: dated.length ? null : fields.fullDays,
-          halfDays: dated.length ? null : fields.halfDays,
+          fullDays: fields.fullDays,
+          halfDays: fields.halfDays,
           received: fields.received,
+          ...(fields.paymentQuestion
+            ? { paymentQuestion: fields.paymentQuestion }
+            : {}),
+          ...(fields.ambiguousPayment ? { ambiguousPayment: true } : {}),
           ...(fields.receipts.length ? { receipts: fields.receipts } : {}),
           ...(fields.reviewPayments ? { reviewPayments: true } : {}),
         }

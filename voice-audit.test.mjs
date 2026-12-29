@@ -149,3 +149,88 @@ test("Hinglish money and elapsed time work even without model candidates", () =>
     "350",
   );
 });
+
+for (const text of [
+  "I should have received ₹2000.",
+  "I was supposed to have received ₹2000.",
+  "I got ₹2000 less than expected.",
+  "I got no advance of ₹2000.",
+  "I got ₹2000 as a loan.",
+  "I have yet to be paid ₹2000.",
+  "I haven’t received ₹2000.",
+  "मुझे 2000 रुपये कम मिले।",
+])
+  test("Do not deduct: " + text, () => {
+    const raw = {
+      received: "2000",
+      rows: [{ kind: "advance", amount: "2000" }],
+    };
+    const d = speechDraft(raw, text, "intake");
+    assert.equal(d.received, null);
+    assert.equal(d.receipts, undefined);
+    assert.equal(speechDraft(raw, text, "payments").rows[0].amount, null);
+  });
+for (const [text, full] of [
+  ["I worked five and a half days at ₹700 per day.", 5],
+  ["I worked 5 days and a half.", 5],
+  ["Maine 5 din kaam kiya aur aadha din kaam kiya.", 5],
+  ["मैंने पांच दिन और आधा दिन काम किया।", 5],
+  ["मैंने साढ़े पाँच दिन काम किया।", 5],
+  ["Maine saadhe paanch din kaam kiya.", 5],
+  ["I worked 5.5 days.", 5],
+  ["मैंने ढाई दिन काम किया।", 2],
+  ["Maine dhai din kaam kiya.", 2],
+  ["मैंने डेढ़ दिन काम किया।", 1],
+])
+  test("Fractional work: " + text, () => {
+    const d = speechDraft({}, text, "intake");
+    assert.deepEqual([d.fullDays, d.halfDays, d.half], [full, 1, null]);
+  });
+for (const text of [
+  "I will work five and a half days.",
+  "I worked five and a half days ago.",
+  "मैं साढ़े पाँच दिन काम करूँगा।",
+])
+  test("No work inferred: " + text, () => {
+    const d = speechDraft({ fullDays: 5, halfDays: 1 }, text, "intake");
+    assert.deepEqual([d.fullDays, d.halfDays], [null, null]);
+  });
+for (const text of [
+  "I worked 5 days at ₹700/day. Received ₹2000.",
+  "Maine 5 din kaam kiya. 700 rupaye roz. Mujhe 2000 advance mila.",
+  "I got ₹700 per day.",
+  "I received ₹700 per day for 5 days.",
+])
+  test("Rate wording: " + text, () => {
+    const d = speechDraft({}, text, "intake");
+    assert.equal(d.full, "700");
+    assert.equal(d.received, text.includes("2000") ? "2000" : null);
+  });
+test("Real transcript replay offers a clarification without deducting the difference", () => {
+  const d = speechDraft(
+    { received: 2000 },
+    "मैंने 5 दिन काम किया। मेरी दैनिक 700 रुपये थी। मुझे 2000 रुपये अधिक मिले।",
+    "intake",
+  );
+  assert.deepEqual(
+    [d.fullDays, d.full, d.received, d.paymentQuestion],
+    [5, "700", null, "2000"],
+  );
+});
+test("A named example date cannot erase a stated total", () => {
+  const d = speechDraft(
+    { fullDays: 5, rows: [{ kind: "full", date: "2025-12-04" }] },
+    "I worked five days, including December 4, 2025.",
+    "intake",
+  );
+  assert.equal(d.fullDays, 5);
+  assert.equal(d.rows[0].date, "2025-12-04");
+});
+test("An earlier payment does not erase fractional work totals", () => {
+  const d = speechDraft(
+    {},
+    "I worked 5.5 days. I received ₹2000 five days ago.",
+    "intake",
+  );
+  assert.deepEqual([d.fullDays, d.halfDays], [5, 1]);
+});

@@ -43,6 +43,9 @@ export function demo(i = 0): Book {
     ),
   };
 }
+export function normalizeDigits(text: string) {
+  return text.replace(/[०-९]/g, (d) => String(d.charCodeAt(0) - 2406));
+}
 export function paise(raw: string) {
   if (!/^\d{1,8}(\.\d{1,2})?$/.test(raw)) return null;
   const [a, b = ""] = raw.split(".");
@@ -78,6 +81,25 @@ export function aggregate(full: number, half: number): Row[] {
   return [full, half].flatMap((count, i) =>
     count > 0 ? [{ ...blank(), kind: i ? "half" : "full", count }] : [],
   );
+}
+// Dated work is already part of the stated total. Only the remainder
+// should be saved as undated work. A blank total means use the dates.
+export function workFromTotals(
+  rows: Row[],
+  full: string,
+  half: string,
+): Row[] | null {
+  const remaining = (kind: string, value: string) =>
+    value === ""
+      ? 0
+      : Number(value) - rows.filter((r) => r.kind === kind).length;
+  const f = remaining("full", full),
+    h = remaining("half", half);
+  if (![f, h].every((n) => Number.isInteger(n) && n >= 0 && n <= 9999))
+    return null;
+  return [...rows]
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .concat(aggregate(f, h));
 }
 export function complete(b: Book) {
   return (

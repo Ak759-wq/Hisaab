@@ -634,3 +634,21 @@ test("Roman Hindi rejects unworked days and unreceived advances", () => {
     assert.equal(d.full, null);
   }
 });
+
+test("Extraction failure retains a reviewable transcript and never retries", async (t) => {
+  const { calls, fixtures } = offline(t);
+  fixtures["/speech-to-text"] = {
+    transcript: "I worked 5 days at ₹700/day. I received ₹2000.",
+  };
+  fixtures["/v2/chat/completions"] = new Response(null, { status: 429 });
+  const f = audio();
+  f.set("context", "intake");
+  const r = await request("voice", f);
+  const d = await r.json();
+  assert.equal(r.status, 429);
+  assert.equal(calls.length, 2);
+  assert.deepEqual(
+    [d.fullDays, d.full, d.received, d.error],
+    [5, "700", "2000", "rate_limit"],
+  );
+});

@@ -48,6 +48,9 @@ function romanHindi(text) {
       .replace(/(\d) sau (?:pachas|pachaas)\b/g, "$1 सौ पचास")
       .replace(/(\d) sau\b/g, "$1 सौ")
       .replace(/(\d) ha[zj]aa?r\b/g, "$1 हजार")
+      .replace(/\b(?:roz|roj)\b/g, "रोज")
+      .replace(/\bsaa?dhe\b/g, "साढ़े")
+      .replace(/\bdhai din\b/g, "ढाई दिन")
       .replace(/\baur\b/g, "और")
       .replace(/\baa?dh[ae] din (?:ke|ka|ki)\b/g, "आधे दिन के")
       .replace(/\b(?:poore|pure) din\b/g, "पूरे दिन")
@@ -111,14 +114,43 @@ function words(text) {
 
 const planned =
   /करूँगा|करूंगा|करूँगी|करूंगी|करेंगे|करना है|करने वाला|करने वाली|करना होगा|अगले|आने वाले|\b(?:will|would|planning|plan to|scheduled|karunga|karungi|karenge|agle|karna hai|tomorrow|going to|next|promised)\b/u;
+// A shortfall, loan or hypothetical receipt is not a payment.
+const unclearMoney =
+  /\b(?:should have|could have|would have|supposed to|meant to|yet to|expected|shortfall|less than|more than|short by|no (?:advance|payment|money|wages?)|loan|borrowed|still waiting|didn['’]t|haven['’]t|hasn['’]t|not received|did not|no money|not been paid)\b|अधिक मिले|ज़्यादा मिले|ज्यादा मिले|कम मिले|उधार|मिलना था|नहीं मिला/u;
 const pending =
   /मिलने (?:हैं|है|थे|था|वाले|वाला)|मिलना|मिलेगा|मिलेंगे|बाकी|बकाया|देना है|नहीं मिल|नही मिल|\b(?:nhi|nahi|nahin)\b|\b(?:i|we) (?:paid|spent|gave|sent)\b|\b(?:milega|milenge|milna|milne|will|promised|pending|unpaid|due|owed|expecting|not yet|to receive|haven't|never|not paid)\b/u;
 export const futureWork = (text) => planned.test(text);
-export const pendingMoney = (text) => pending.test(text);
+export const pendingMoney = (text) =>
+  pending.test(text) || unclearMoney.test(text);
 
 export function intakeFields(text, data, grounded) {
-  const normalized = words(text.replace(/[ \t]+/g, " ").replace(/₹\s*/g, "₹"));
+  const normalized = words(text.replace(/[ \t]+/g, " ").replace(/₹\s*/g, "₹"))
+    .replace(/(\d)\s*\/\s*day\b/g, "$1 per day")
+    .replace(/(\d)\s*\/\s*दिन/gu, "$1 प्रति दिन")
+    .replace(/(?:मेरी |मेरा )?दैनिक (?=₹?\d+(?: रुपये)? (?:थी|है))/gu, "दैनिक दर ")
+    .replace(
+      /\b(\d{1,4}) (?:days? and a half\b|and a half days?\b)/g,
+      "$1 days and 1 half day",
+    )
+    .replace(/\b(\d{1,4})\.5 days?\b/g, "$1 days and 1 half day")
+    .replace(/साढ़े (\d{1,4}) दिन/gu, "$1 दिन और 1 आधा दिन")
+    .replace(/ढाई दिन/gu, "2 दिन और 1 आधा दिन")
+    .replace(/डेढ़ दिन/gu, "1 दिन और 1 आधा दिन")
+    .replace(
+      /(^| और |मैंने |maine |[।,;.]\s*)आधा दिन(?! (?:के|की|का|दर|मजदूरी|कीमत|पहले|बाद)(?: |$))/gu,
+      (_, prefix) => prefix + "1 आधा दिन",
+    )
+    .replace(
+      /\b(?:i )?(?:received|got|was paid) (₹?\d+(?:\.\d+)?(?: rupees?)?) (?:per day|a day)\b/g,
+      "$1 per day",
+    )
+    .replace(/(per day) for (\d+ days?)\b/g, "$1, $2");
   const sentences = normalized
+    // Split a trailing rate so it is independent of either count.
+    .replace(
+      /(\d+) days and 1 half day at (?=₹?\d)/g,
+      "$1 days and 1 half day, ",
+    )
     .replace(/\b(?:a|an) half[- ]day\b(?! (?:rate|wage))/g, "1 half day")
     .split(
       /[।!?\n,;]|\.(?!\d)| और |\band\b|(?<=किया|थी|है) (?=मेरी |मुझे |दिहाड़ी )/u,
@@ -126,7 +158,7 @@ export function intakeFields(text, data, grounded) {
     .map((s) => s.trim());
   const amount = String.raw`₹?(\d{1,8}(?:\.\d{1,2})?)(?: (?:रुपये|रुपए|रुपया|रु|rupees?))?`;
   const dayRate = new RegExp(
-    "^(?:मेरी |मेरा |my )?(?:दिहाड़ी|दिहाडी|दैनिक मजदूरी|मज़दूरी|मजदूरी|daily (?:rate|wage))(?: थी| है| is| was|:)? " +
+    "^(?:मेरी |मेरा |my )?(?:दिहाड़ी|दिहाडी|दैनिक मजदूरी|दैनिक दर|मज़दूरी|मजदूरी|daily (?:rate|wage))(?: थी| है| is| was|:)? " +
       amount +
       "(?: थी| है| रुपये प्रतिदिन)?$",
     "u",
@@ -136,7 +168,7 @@ export function intakeFields(text, data, grounded) {
     "u",
   );
   const workedAt = new RegExp(
-    "^i worked (?:[0-9]{1,4}|one|two|three|four|five|six|seven|eight|nine|ten) (?:full )?days? at " +
+    "^(?:i )?worked (?:[0-9]{1,4}|one|two|three|four|five|six|seven|eight|nine|ten) (?:full )?days? at " +
       amount +
       " (?:per day|a day)$",
     "u",
@@ -237,7 +269,7 @@ export function intakeFields(text, data, grounded) {
   const receipts =
     many &&
     !unsafe &&
-    !pending.test(normalized) &&
+    !pendingMoney(normalized) &&
     parts.length >= 2 &&
     parts.length <= 10 &&
     parts.length >= moneyMentions.length &&
@@ -248,30 +280,43 @@ export function intakeFields(text, data, grounded) {
   const incoming =
     /मिले|मिला|प्राप्त|(?:एडवांस|अग्रिम) (?:लिया|लिए|ली)|\b(?:received|got|was paid|were paid|paid me|paid us)\b/u;
   const received =
-    many || pending.test(normalized) || !incoming.test(normalized)
+    many || pendingMoney(normalized) || !incoming.test(normalized)
       ? null
       : field(data.received, receiptPatterns, (s) => receivedCue.test(s));
   // A full-day count and a half-day count can coexist. Never sum multiple
   // statements or fill a number dropped by the speech recognizer.
+  // Keep both halves of a fractional count together when checking time
+  // qualifiers. A separate "advance five days ago" must not erase the work.
+  const countClauses = normalized
+    .split(/[।!?\n,;]|\.(?!\d)/u)
+    .flatMap((sentence) => {
+      const clause = sentence.replace(
+        /\b(?:a|an) half[- ]day\b(?! (?:rate|wage))/g,
+        "1 half day",
+      );
+      if (
+        /(?:\b1 half day|\b1 आधा दिन)/.test(clause) &&
+        (planned.test(clause) ||
+          /\b(?:ago|later|off|leave|did not work|didn['’]t work|never worked)\b|काम नहीं|काम नही|छुट्टी|पहले|बाद/u.test(
+            clause,
+          ))
+      )
+        return [];
+      return clause.split(/ और |\band\b/u);
+    });
   function count(pattern, candidate) {
-    const matches = sentences.flatMap((s) =>
+    const matches = countClauses.flatMap((s) =>
       Array.from(s.matchAll(pattern), (m) => ({ n: Number(m[1]), s })),
     );
     const worked = matches.filter(
       ({ s }) =>
         !planned.test(s) &&
-        !/(?:छुट्टी|छुट्टियाँ|अनुपस्थित|\b(?:off|absent|leave|holiday|holidays)\b)/u.test(
+        !/(?:छुट्टी|छुट्टियाँ|अनुपस्थित|पहले|बाद|हर दिन|\b(?:ago|later|within|after|next|off|absent|leave|holiday|holidays)\b)/u.test(
           s,
         ),
     );
     if (worked.length !== 1 || uncertain.test(worked[0].s)) return null;
     const statement = worked[0];
-    if (
-      /\b(?:ago|later|off|absent|leave|within|after|next)\b|छुट्टी|अनुपस्थित|पहले|बाद|हर दिन/u.test(
-        statement.s,
-      )
-    )
-      return null;
     if (/\bper \d+ (?:full |half )?days?\b/.test(statement.s)) return null;
     const n = statement.n;
     return n > 0 && (candidate == null || candidate === n) ? n : null;
@@ -294,5 +339,16 @@ export function intakeFields(text, data, grounded) {
     received,
     receipts,
     reviewPayments: many && !receipts.length,
+    ambiguousPayment:
+      !received && !receipts.length && unclearMoney.test(normalized),
+    // "More" might be a difference, not a receipt. Never deduct this suggestion.
+    paymentQuestion:
+      !many &&
+      !received &&
+      sentences.filter((s) => receivedCue.test(s)).length === 1
+        ? sentences
+            .find((s) => receivedCue.test(s))
+            ?.match(/^मुझे ₹?(\d{1,8}) रुपये अधिक मिले$/u)?.[1]
+        : undefined,
   };
 }

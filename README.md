@@ -46,7 +46,7 @@ Choose **Tell us about your work**. Select **Enter manually** to try this exampl
 >
 > I worked five days at ₹700 a day. I received two payments of ₹1,000 and ₹500.
 
-Stop recording and select **Send to Sarvam** or **Discard recording**. If you send it, wait for processing. Review the transcript and check that the two payments were separate. If you only know the total days, choose **No, continue with the total**. Confirm the draft to calculate the balance.
+Stop recording, play back the clip if needed and select **Send to Sarvam** or **Discard recording**. If you send it, wait for processing. Review the transcript and check that the two payments were separate. If you only know the total days, choose **No, continue with the total**. Confirm the draft to calculate the balance.
 
 | Confirmed entry | Calculation | Amount |
 | --- | --- | ---: |
@@ -72,6 +72,12 @@ The three checks used six provider requests in total. Voice used two, Document A
 - **Dates.** Totals are enough for a balance. Comparison requires dates including the year. In **My Work**, edit an undated total and choose **Replace total with dates** to avoid counting the same work twice.
 - **Payments.** Include only money already received. Review separate receipts or enter one total. Hisaab flags equal payments when the dates match or either date is unknown.
 - **Rates.** One record covers one worksite. Rate changes apply to every day of that type. Hisaab leaves unknown rates blank and never assumes a half-day pays half the daily rate.
+
+### When the transcript is incomplete
+
+- If a worker says five days and names one of them, the review shows both the total and the known date. Confirming saves one dated day and four undated days. Only known dates enter attendance comparisons.
+- If the transcript says “₹2,000 more”, the amount could be a difference. Hisaab asks the worker to confirm the total received and leaves the deduction blank until they do.
+- If transcription succeeds but structured extraction fails, the review screen shows the failure and any fields recovered directly from the transcript. There is no automatic retry.
 
 ## Saving and sharing
 
@@ -135,7 +141,7 @@ Microphone access requires HTTPS or localhost. Provider calls have a 90-second o
 
 ## Tests
 
-The automated suites use fictional data and mocked provider responses. No Sarvam key is needed. The 62 tests cover wage calculations, missing rates, duplicate receipts, planned work, pending payments, extraction and provider errors. The [voice regression suite](voice-audit.test.mjs) also checks Hinglish number words, half-day rates, elapsed time, outgoing expenses and unsupported worksite names.
+The automated suites use fictional data and mocked provider responses. No Sarvam key is needed. The automated tests cover wage calculations, missing rates, duplicate receipts, planned work, pending payments, extraction and provider errors. The [voice regression suite](voice-audit.test.mjs) also checks Hinglish number words, half-day rates, elapsed time, outgoing expenses and unsupported worksite names.
 
 ```sh
 npm test

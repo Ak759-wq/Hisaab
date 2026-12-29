@@ -1,6 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { demo, compare, total, duplicate, blank, paise } from "./src/ledger.ts";
+import {
+  demo,
+  compare,
+  total,
+  duplicate,
+  blank,
+  paise,
+  workFromTotals,
+} from "./src/ledger.ts";
 test("confirmed earnings and advance in paise", () =>
   assert.deepEqual(total(demo()), {
     full: 350000,
@@ -65,4 +73,16 @@ test("confirmed undated totals count once and do not invent attendance", () => {
   book.payments = [];
   assert.equal(complete(book), false);
   assert.equal(complete({ ...book, noPayment: true }), true);
+});
+
+test("One date within a total of five is counted once", () => {
+  const r = { ...blank(), date: "2025-12-04", kind: "full" };
+  const work = workFromTotals([r], "5", "1");
+  assert.deepEqual(
+    work.map((w) => w.count ?? 1),
+    [1, 4, 1],
+  );
+  assert.equal(total({ ...demo(), work }).balance, 185000);
+  assert.equal(workFromTotals([r], "0", ""), null);
+  assert.deepEqual(workFromTotals([r], "", ""), [r]);
 });

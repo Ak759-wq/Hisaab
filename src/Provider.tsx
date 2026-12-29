@@ -15,6 +15,9 @@ export type Draft = {
   received?: string;
   receipts?: string[];
   reviewPayments?: boolean;
+  ambiguousPayment?: boolean;
+  recovery?: string;
+  paymentQuestion?: string;
   site?: string;
   full?: string;
   half?: string;
@@ -56,6 +59,13 @@ export default function Provider({
     [elapsed, tick] = useState(0),
     [audio, play] = useState(""),
     [script, caption] = useState("");
+  const preview = useRef<HTMLAudioElement>(null);
+  useEffect(() => {
+    if (!clip || !preview.current) return;
+    const url = URL.createObjectURL(clip);
+    preview.current.src = url;
+    return () => URL.revokeObjectURL(url);
+  }, [clip]);
   const mic = useRef<MediaRecorder | null>(null),
     alive = useRef(true),
     picker = useRef<HTMLInputElement>(null),
@@ -176,6 +186,10 @@ export default function Provider({
                             "Could not extract entries.",
                             "जानकारी नहीं मिल सकी।",
                           );
+        if (context === "intake" && data.transcript && onDraft) {
+          onDraft({ ...data, recovery: reason });
+          return;
+        }
         say([data.transcript, reason, manual].filter(Boolean).join(" "));
         return;
       }
@@ -237,7 +251,10 @@ export default function Provider({
         "audio/ogg;codecs=opus",
       ].find((m) => MediaRecorder.isTypeSupported(m));
       if (!mimeType) throw Error();
-      const m = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 48000 });
+      const m = new MediaRecorder(stream, {
+        mimeType,
+        audioBitsPerSecond: 48000,
+      });
       mic.current = m;
       const chunks: Blob[] = [];
       let failed = false;
@@ -247,7 +264,12 @@ export default function Provider({
         bytes += e.data.size;
         // Reserve space for the last chunk without cutting off at a fixed time.
         if (bytes >= 1_450_000 && m.state === "recording") {
-          say(t("Recording stopped near the upload size limit.", "फ़ाइल की सीमा के पास रिकॉर्डिंग रोक दी गई।"));
+          say(
+            t(
+              "Recording stopped near the upload size limit.",
+              "फ़ाइल की सीमा के पास रिकॉर्डिंग रोक दी गई।",
+            ),
+          );
           m.stop();
         }
       };
@@ -316,18 +338,12 @@ export default function Provider({
             "1.5 MB तक की रिकॉर्डिंग Sarvam को भेजें। पूरा दिन, महीना और साल बोलें।",
           );
   return (
-    <div
-      className={"provider " + (caps?.[mode] ? "" : "unavailable")}
-    >
+    <div className={"provider " + (caps?.[mode] ? "" : "unavailable")}>
       <div className="tool-row">
         <button
           className={"button " + (recording ? "is-recording" : "")}
           type="button"
-          disabled={
-            !!busy ||
-            caps === undefined ||
-            !!(intake && !caps?.voice)
-          }
+          disabled={!!busy || caps === undefined || !!(intake && !caps?.voice)}
           onClick={() => {
             if (!caps?.[mode])
               return say(
@@ -368,9 +384,23 @@ export default function Provider({
         </p>
       </div>
       {clip && (
-        <button type="button" onClick={() => setClip(null)}>
-          {t("Discard recording", "रिकॉर्डिंग हटाएँ")}
-        </button>
+        <>
+          <audio
+            controls
+            preload="metadata"
+            ref={preview}
+            aria-label={t("Review recording", "रिकॉर्डिंग सुनें")}
+          />
+          <button
+            type="button"
+            onClick={() => {
+              setClip(null);
+              say("");
+            }}
+          >
+            {t("Discard recording", "रिकॉर्डिंग हटाएँ")}
+          </button>
+        </>
       )}
       {scan && (
         <input

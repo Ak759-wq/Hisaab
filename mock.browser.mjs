@@ -4,17 +4,19 @@ import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium",
-  args: ["--no-sandbox", "--use-fake-device-for-media-stream"],
+  args: ["--disable-gpu", "--no-sandbox", "--use-fake-device-for-media-stream"],
 });
 try {
   const p = await browser.newPage({
     permissions: ["microphone"],
     reducedMotion: "reduce",
   });
-  p.setDefaultTimeout(15000);
+  p.setDefaultTimeout(30000);
+  p.setDefaultNavigationTimeout(60000);
   let mixed = false;
   let payments = false;
   let roman = false;
+  let replay;
   const posted = [];
   let allowed = true;
   await p.addInitScript(() => {
@@ -68,6 +70,7 @@ try {
               },
       document: { rows: [{ kind: "full", date: "2025-12-04" }] },
     };
+    if (action === "voice" && replay) return route.fulfill(replay);
     if (!Object.hasOwn(fixtures, action)) return route.abort();
     return route.fulfill({ json: fixtures[action] });
   });
@@ -76,6 +79,7 @@ try {
   const save = () => click("dialog .pill");
   p.on("dialog", (d) => d.accept());
   await p.goto(process.env.APP_URL || "http://localhost:3000");
+  await p.locator("header .pill").first().waitFor({ timeout: 60000 });
   await click("header .pill");
   await p.locator(".speak").waitFor();
   assert.equal(await p.evaluate(() => window.micCalls), 0);
@@ -117,7 +121,7 @@ try {
   assert.match(await p.locator(".impact").innerText(), /₹700/);
   assert.deepEqual(posted, ["voice", "document"]);
   mixed = true;
-  await p.reload();
+  await p.reload({ waitUntil: "domcontentloaded" });
   await p.setViewportSize({ width: 390, height: 850 });
   await click(".language");
   await click(".pitch .pill");
@@ -158,7 +162,7 @@ try {
   console.log("Mocked browser drafts reviewed, corrected and confirmed");
 
   payments = true;
-  await p.reload();
+  await p.reload({ waitUntil: "domcontentloaded" });
   await click("header .pill");
   await p.evaluate(() => {
     window.allowMic = true;
@@ -182,7 +186,7 @@ try {
   );
 
   roman = true;
-  await p.reload();
+  await p.reload({ waitUntil: "domcontentloaded" });
   await click("header .pill");
   await p.evaluate(() => {
     window.allowMic = true;
@@ -211,6 +215,84 @@ try {
   console.log(
     "Roman Hindi autofilled 5, ₹700, ₹2000; confirmed balance ₹1,500",
   );
+
+  async function playDraft(transcript, raw = {}, failed = false) {
+    const draft = speechDraft(raw, transcript, "intake");
+    replay = {
+      status: failed ? 502 : 200,
+      json: { ...draft, ...(failed ? { error: "processing_failed" } : {}) },
+    };
+    const before = posted.length;
+    await p.reload({ waitUntil: "domcontentloaded" });
+    await click("header .pill");
+    await p.evaluate(() => {
+      window.allowMic = true;
+    });
+    await click(".speak .provider button");
+    await p.getByText("Stop & review").click();
+    await p.locator(".provider audio[src^='blob:']").waitFor();
+    assert.equal(posted.length, before);
+    await p.getByText("Send to Sarvam", { exact: true }).click();
+    await p.locator(".intake.review").waitFor();
+    assert.equal(posted.length, before + 1);
+    assert.equal(await p.locator(".answer").count(), 0);
+  }
+  await p.setViewportSize({ width: 390, height: 844 });
+  await playDraft(
+    "मैंने 5 दिन काम किया। मेरी दैनिक 700 रुपये थी। मुझे 2000 रुपये अधिक मिले।",
+    { received: "2000" },
+  );
+  const field = (name) => p.locator('[name="' + name + '"]');
+  assert.equal(await field("full").inputValue(), "700");
+  assert.equal(await field("received").inputValue(), "");
+  await p.getByText("I confirm my total received was ₹2000").click();
+  assert.equal(await field("received").inputValue(), "2000");
+  await click(".submit-entry");
+  await p.locator(".dates button").last().click();
+  await click(".submit-entry");
+  await p.locator(".answer").waitFor();
+  assert.match(await p.locator(".answer").innerText(), /₹1,500/);
+  console.log("Ambiguous amount only applied after user review");
+  await playDraft(
+    "I worked five days, including December 4, 2025. Daily rate ₹700. I received ₹2000.",
+    { fullDays: 5, rows: [{ kind: "full", date: "2025-12-04" }] },
+  );
+  assert.equal(await field("fullDays").inputValue(), "5");
+  await field("fullDays").fill("0");
+  await click(".submit-entry");
+  await p.locator("[role=alert]").waitFor();
+  await field("fullDays").fill("५");
+  await click(".submit-entry");
+  await p.locator(".answer").waitFor();
+  assert.match(await p.locator(".answer").innerText(), /₹1,500/);
+  await click(".device .remember");
+  const saved = await p.evaluate(() =>
+    JSON.parse(localStorage.getItem("hisaab.record.v1")),
+  );
+  assert.equal(saved.book.work.length, 2);
+  assert.deepEqual(
+    saved.book.work.map((r) => r.count ?? 1),
+    [1, 4],
+  );
+  assert.equal(saved.book.work[0].date, "2025-12-04");
+  await click(".forget");
+  console.log("Five days with one known date saved once");
+  await playDraft(
+    "I worked five and a half days at ₹700/day. Half-day rate ₹350. I received ₹2000.",
+    {},
+    true,
+  );
+  assert.match(
+    await p.locator(".intake").innerText(),
+    /Automatic extraction failed/,
+  );
+  assert.equal(await field("halfDays").inputValue(), "1");
+  await click(".submit-entry");
+  await p.locator(".dates button").last().click();
+  await click(".submit-entry");
+  await p.locator(".answer").waitFor();
+  assert.match(await p.locator(".answer").innerText(), /₹1,850/);
+  console.log("Recovery draft after extraction error checked");
 } finally {
   await browser.close();
 }

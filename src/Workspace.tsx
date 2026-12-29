@@ -28,6 +28,7 @@ import {
   compare,
   total,
   paise,
+  normalizeDigits,
   duplicate,
 } from "./ledger";
 import type { T } from "./main";
@@ -186,7 +187,7 @@ export default function Workspace({
       : "");
   const when = (r: Row) =>
     r.count
-      ? r.count + t(" days · Undated", " दिन · बिना तारीख")
+      ? r.count + t(r.count === 1 ? " day · Undated" : " days · Undated", " दिन · बिना तारीख")
       : date(r.date);
   const recordLine = (r: Row) =>
     [
@@ -1203,7 +1204,7 @@ export default function Workspace({
                           maxLength={11}
                           value={setup[k]}
                           onChange={(e) =>
-                            fields({ ...setup, [k]: e.target.value })
+                            fields({ ...setup, [k]: normalizeDigits(e.target.value) })
                           }
                         />
                       </label>
@@ -1264,8 +1265,8 @@ export default function Workspace({
                                 maxLength={4}
                                 value={r.count || ""}
                                 onChange={(e) => {
-                                  if (/^\d*$/.test(e.target.value))
-                                    patch(i, { count: Number(e.target.value) });
+                                  const count = normalizeDigits(e.target.value);
+                                  if (/^\d*$/.test(count)) patch(i, { count: Number(count) });
                                 }}
                               />
                             </label>
@@ -1340,7 +1341,7 @@ export default function Workspace({
                               maxLength={11}
                               value={r.amount}
                               onChange={(e) =>
-                                patch(i, { amount: e.target.value })
+                                patch(i, { amount: normalizeDigits(e.target.value) })
                               }
                             />
                           </label>

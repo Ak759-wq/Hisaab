@@ -12,7 +12,16 @@ import {
 } from "lucide-react";
 import type { T } from "./main";
 import Provider, { type Draft } from "./Provider";
-import { type Book, type Row, empty, blank, aggregate, paise } from "./ledger";
+import {
+  type Book,
+  type Row,
+  empty,
+  blank,
+  aggregate,
+  paise,
+  normalizeDigits,
+  workFromTotals,
+} from "./ledger";
 
 type Step = "speak" | "manual" | "dates" | "review";
 export default function Intake({
@@ -42,6 +51,10 @@ export default function Intake({
   const [rows, update] = useState<Row[]>([]);
   const [receipts, split] = useState<string[]>([]);
   const [checked, verify] = useState(false);
+  const [includeTotals, showTotals] = useState(false);
+  const [recovery, recover] = useState("");
+  const [unclear, markUnclear] = useState(false);
+  const [suggestion, suggest] = useState("");
   const [multiple, reviewMany] = useState(false);
   const amounts = receipts.map(paise);
   const repeat = new Set(amounts).size !== amounts.length;
@@ -57,6 +70,7 @@ export default function Intake({
   const counts = data.fullDays + "|" + data.halfDays;
   const n = Number(data.fullDays) + Number(data.halfDays);
   const dated = rows.length > 0;
+  const mixed = dated && includeTotals;
   const questions: Partial<Record<keyof typeof data, string>> = {};
   if (transcript && !manual) {
     const missingFull =
@@ -82,7 +96,8 @@ export default function Intake({
       );
     if (
       !data.full &&
-      (dated ? rows.some((r) => r.kind === "full") : Number(data.fullDays) > 0)
+      (rows.some((r) => r.kind === "full") ||
+        ((!dated || mixed) && Number(data.fullDays) > 0))
     )
       questions.full = t(
         "What was the agreed full-day rate?",
@@ -90,7 +105,8 @@ export default function Intake({
       );
     if (
       !data.half &&
-      (dated ? rows.some((r) => r.kind === "half") : Number(data.halfDays) > 0)
+      (rows.some((r) => r.kind === "half") ||
+        ((!dated || mixed) && Number(data.halfDays) > 0))
     )
       questions.half = t(
         "What was the agreed half-day rate?",
@@ -114,6 +130,10 @@ export default function Intake({
     move(s);
   }
   function receive(d: Draft) {
+    showTotals(!!d.rows?.length && !!(d.fullDays || d.halfDays));
+    recover(d.recovery || "");
+    markUnclear(!!d.ambiguousPayment);
+    suggest(d.paymentQuestion || "");
     heard(d.transcript || "");
     split(d.receipts ?? []);
     verify(false);
@@ -141,6 +161,7 @@ export default function Intake({
     warn("");
   }
   function addDates() {
+    showTotals(false);
     const entries = aggregate(
       Number(data.fullDays),
       Number(data.halfDays),
@@ -165,7 +186,7 @@ export default function Intake({
       return;
     }
     if (
-      !dated &&
+      (!dated || mixed) &&
       [data.fullDays, data.halfDays].some((v) => v && !/^\d{1,4}$/.test(v))
     )
       return warn(t("Enter a whole number of days.", "दिनों की पूरी संख्या लिखें।"));
@@ -210,6 +231,18 @@ export default function Intake({
       go("dates");
       return;
     }
+    const work = workFromTotals(
+      rows,
+      dated && !mixed ? "" : data.fullDays,
+      dated && !mixed ? "" : data.halfDays,
+    );
+    if (!work)
+      return warn(
+        t(
+          "A total is smaller than the number of dates of that type. Check both totals and dates.",
+          "कुल दिन उसी प्रकार की तारीखों से कम हैं। दिन और तारीखें जाँचें।",
+        ),
+      );
     if (manual) {
       go("review");
       return;
@@ -221,9 +254,7 @@ export default function Intake({
       site: data.site.trim(),
       full: data.full,
       half: data.half,
-      work: dated
-        ? rows.slice().sort((a, b) => a.date.localeCompare(b.date))
-        : aggregate(Number(data.fullDays), Number(data.halfDays)),
+      work,
       payments: receipts.length
         ? receipts.map((amount) => ({ ...blank(), kind: "received", amount }))
         : paid
@@ -247,7 +278,9 @@ export default function Intake({
           }
           placeholder={t("Unknown", "अज्ञात")}
           onChange={(e) => {
-            set({ ...data, [k]: e.target.value });
+            const value =
+              k === "site" ? e.target.value : normalizeDigits(e.target.value);
+            set({ ...data, [k]: value });
             warn("");
           }}
         />
@@ -276,7 +309,13 @@ export default function Intake({
             onClick={() =>
               step === "speak"
                 ? back()
-                : go(step === "dates" && !transcript ? "manual" : "speak")
+                : go(
+                    step === "dates"
+                      ? transcript
+                        ? "review"
+                        : "manual"
+                      : "speak",
+                  )
             }
           >
             <ArrowLeft size={17} />
@@ -353,6 +392,15 @@ export default function Intake({
                 <aside>
                   <b>{t("I heard", "मैंने सुना")}</b>
                   <div>{transcript}</div>
+                  {recovery && (
+                    <p role="status">
+                      {recovery}{" "}
+                      {t(
+                        "Automatic extraction failed. Check the fields read from the transcript and fill any gaps.",
+                        "जानकारी अपने आप नहीं निकल सकी। सुने गए शब्दों से भरी जानकारी जाँचें और खाली जगह भरें।",
+                      )}
+                    </p>
+                  )}
                 </aside>
               )}
               {Object.keys(questions).length > 0 && (
@@ -406,6 +454,26 @@ export default function Intake({
                 </h3>
                 {dated ? (
                   <>
+                    {mixed && (
+                      <>
+                        <p>
+                          {t(
+                            "These totals include the dates below. Any remaining days will stay undated. Clear a total to use just the listed dates for that type.",
+                            "नीचे दी गई तारीखें कुल दिनों में शामिल हैं। बाकी दिन बिना तारीख रहेंगे। किसी प्रकार के सिर्फ़ तारीख वाले दिन गिनने के लिए उसका कुल खाली करें।",
+                          )}
+                        </p>
+                        <div className="two-fields">
+                          {field(
+                            "fullDays",
+                            t("Full days in total", "कुल पूरे दिन"),
+                          )}
+                          {field(
+                            "halfDays",
+                            t("Half-days in total", "कुल आधे दिन"),
+                          )}
+                        </div>
+                      </>
+                    )}
                     {rows.map((r, i) => (
                       <div className="date-fields" key={i}>
                         <label>
@@ -457,14 +525,18 @@ export default function Intake({
                         onClick={() => {
                           set({
                             ...data,
-                            fullDays: String(
-                              rows.filter((r) => r.kind === "full").length ||
-                                "",
-                            ),
-                            halfDays: String(
-                              rows.filter((r) => r.kind === "half").length ||
-                                "",
-                            ),
+                            fullDays:
+                              (mixed && data.fullDays) ||
+                              String(
+                                rows.filter((r) => r.kind === "full").length ||
+                                  "",
+                              ),
+                            halfDays:
+                              (mixed && data.halfDays) ||
+                              String(
+                                rows.filter((r) => r.kind === "half").length ||
+                                  "",
+                              ),
                           });
                           update([]);
                         }}
@@ -522,7 +594,7 @@ export default function Intake({
                           onChange={(e) => {
                             split(
                               receipts.map((v, j) =>
-                                i === j ? e.target.value : v,
+                                i === j ? normalizeDigits(e.target.value) : v,
                               ),
                             );
                             verify(false);
@@ -579,6 +651,28 @@ export default function Intake({
                   </div>
                 ) : (
                   <>
+                    {unclear && !data.received && (
+                      <aside>
+                        {t(
+                          "The recording does not clearly say how much you received. Leave this blank if unsure. Exclude amounts still owed or spent.",
+                          "रिकॉर्डिंग में मिली राशि स्पष्ट नहीं है। पक्का न हो तो खाली छोड़ें। बकाया और खर्च की रकम शामिल न करें।",
+                        )}
+                        {suggestion && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              set({ ...data, received: suggestion });
+                              warn("");
+                            }}
+                          >
+                            {t(
+                              "I confirm my total received was ₹" + suggestion,
+                              "मुझे कुल ₹" + suggestion + " मिले",
+                            )}
+                          </button>
+                        )}
+                      </aside>
+                    )}
                     {multiple && (
                       <aside>
                         {t(
