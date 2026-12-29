@@ -126,7 +126,39 @@ export function speechDraft(raw, transcript, mode) {
       source,
     );
   const fields =
-    intake || paymentMention ? intakeFields(numbers, data, grounded) : null;
+    intake || pay || paymentMention
+      ? intakeFields(numbers, data, grounded)
+      : null;
+  // Currency alone cannot establish which way money moved.
+  const incomingAmounts = new Set(
+    [fields?.received, ...(fields?.receipts ?? [])].filter(Boolean).map(Number),
+  );
+  function receipt(value) {
+    if (!pay || !value || pendingMoney(source)) return null;
+    if (incomingAmounts.has(Number(value))) return value;
+    // Dated speech may not match a short receipt pattern. Check each
+    // clause independently to avoid treating earnings as an advance.
+    const clauses = numbers.split(/[।!?;\n]|\.(?!\d)| और |\band\b/u);
+    return clauses.some((s) => {
+      const mentions = [...s.matchAll(/\d+(?:\.\d+)?/g)];
+      return (
+        mentions.some((m) => Number(m[0]) === Number(value)) &&
+        /\b(?:i received|i got|i was paid|paid me|mujhe .*mil[ae])\b|मुझे .*मिल[ाे]|(?:एडवांस|advance|अग्रिम) (?:लिया|लिए|ली)/u.test(
+          s,
+        ) &&
+        !/earned|कमाए|per day|daily rate|दिहाड़ी|कमाई|नहीं|नही|\bnot\b/u.test(
+          s,
+        ) &&
+        mentions.filter(
+          (m) =>
+            /₹\s*$/.test(s.slice(0, m.index)) ||
+            /^\s*(?:rupees?|रुपये)/.test(s.slice(m.index + m[0].length)),
+        ).length <= 1
+      );
+    })
+      ? grounded(value)
+      : null;
+  }
   const rows =
     futureWork(source) && (intake || mode === "work") ? [] : data.rows || [];
   const dated = rows.filter((r) => date(r.date));
@@ -152,7 +184,7 @@ export function speechDraft(raw, transcript, mode) {
     rows: (intake ? dated : rows).map((r) => ({
       ...r,
       date: date(r.date),
-      amount: pay && !pendingMoney(source) ? grounded(r.amount) : null,
+      amount: receipt(r.amount),
       kind: (pay
         ? ["advance", "payment"]
         : ["full", "half", "absent"]

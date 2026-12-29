@@ -786,6 +786,7 @@ for (const [field, transcript, expected] of [
     f.set("field", field);
     const r = await request("voice", f);
     assert.equal(calls[0].options.body.has("keyterms"), false);
+    assert.equal(calls[0].options.body.get("mode"), "transcribe");
     assert.equal(r.status, 200);
     assert.deepEqual(
       calls.map((c) => c.path),
@@ -863,3 +864,62 @@ for (const [spoken, expected] of [
     if (spoken === "एंड मंथ लिया") assert.equal(draft.paymentQuestion, "1000");
     else assert.equal(draft.paymentQuestion, undefined);
   });
+for (const [transcript, amount, expected] of [
+  ["मैंने ₹1000 advance दिया।", "1000", null],
+  ["मैंने ₹300 खर्च किए।", "300", null],
+  ["I returned ₹500 to the contractor.", "500", null],
+  ["I received ₹1000 and returned ₹500.", "500", null],
+  ["I earned ₹2000 and got ₹1000.", "2000", null],
+  ["I received ₹1000 on 4 December 2025.", "1000", "1000"],
+  ["I took a ₹1000 advance.", "1000", "1000"],
+  ["Maine ₹1000 advance diya.", "1000", null],
+  ["मुझे ₹1000 advance मिला।", "1000", "1000"],
+  ["मुझे ₹1000 advance मिलना है।", "1000", null],
+])
+  test("Payment direction: " + transcript, () => {
+    const d = speechDraft(
+      { rows: [{ kind: "advance", amount }] },
+      transcript,
+      "payments",
+    );
+    assert.equal(d.rows[0].amount, expected);
+  });
+for (const [transcript, lang] of [
+  [
+    "मैंने 4 दिन काम किया। Total earnings ₹2,000 थी। मैंने ₹1,000 advance लिया।",
+    "hi-IN",
+  ],
+  ["मैंने 4 दिन काम किया। ₹2000 कमाए और ₹1000 advance में लिए।", "hi-IN"],
+  ["I worked 4 days. I earned ₹2000. I took a ₹1000 advance.", "en-IN"],
+])
+  test("Mixed earnings and advance: " + transcript, async (t) => {
+    const { calls, fixtures } = offline(t);
+    fixtures["/speech-to-text"] = { transcript };
+    fixtures["/v2/chat/completions"] = {
+      choices: [{ message: { content: "{}" } }],
+    };
+    const form = audio();
+    form.set("context", "intake");
+    form.set("language", lang);
+    const r = await request("voice", form);
+    const d = await r.json();
+    assert.equal(r.status, 200);
+    assert.equal(
+      calls[0].options.body.get("mode"),
+      lang === "hi-IN" ? "codemix" : "transcribe",
+    );
+    assert.equal(calls.length, 2);
+    assert.deepEqual(
+      [d.fullDays, d.gross, d.received, d.transcript],
+      [4, "2000", "1000", transcript],
+    );
+  });
+test("Separate advance and payment in Hindi with English terms", () => {
+  const d = speechDraft(
+    {},
+    "मैंने 5 दिन काम किया। Daily rate ₹700 था। मुझे ₹1000 advance मिला और ₹500 payment मिला।",
+    "intake",
+  );
+  assert.deepEqual(d.receipts, ["1000", "500"]);
+  assert.equal(d.received, null);
+});

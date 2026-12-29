@@ -174,7 +174,10 @@ async function handle(request, usage) {
     if (doc) return await extract(form, language.data, call, signal);
     form.append("model", "saaras:v4");
     form.append("language_code", language.data);
-    form.append("mode", "transcribe");
+    // Keep English wage terms in Latin script within Hindi statements.
+    // Standalone amounts and dates still use the normalized transcript.
+    const mixed = language.data === "hi-IN" && purpose.data !== "field";
+    form.append("mode", mixed ? "codemix" : "transcribe");
     // Saaras v4 expects one JSON array in the multipart request. Keep
     // hints independent of the record and away from bare amounts and dates.
     const purposeName = purpose.data;

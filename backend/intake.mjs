@@ -127,13 +127,28 @@ const needsReview = (text) =>
   unclearMoney.test(text) ||
   correction.test(text) ||
   /अभी तक [^।.!?]{0,60}इस महीने ही मिले/u.test(text);
-export const pendingMoney = (text) => pending.test(text) || needsReview(text);
+// A receipt and a refund in the same statement need separate review.
+const outgoing =
+  /\b(?:returned|repaid|refunded|paid back|gave back|kharch|wapas|vaapas|diya|lautaya)\b|वापस|लौटा|खर्च|चुकाया|मैंने [^।.!?]{0,80}(?:दिया|दिए|दिये|भेजे)/u;
+export const pendingMoney = (text) =>
+  pending.test(text) || needsReview(text) || outgoing.test(text);
 
 export function intakeFields(text, data, grounded) {
   const normalized = words(text.replace(/[ \t]+/g, " ").replace(/₹\s*/g, "₹"))
     .replace(/(\d)\s*\/\s*day\b/g, "$1 per day")
     .replace(/(\d)\s*\/\s*दिन/gu, "$1 प्रति दिन")
     .replace(/\bmaine\b/g, "मैंने")
+    .replace(/\badvance में (?=लिया|लिए|ली|मिले|मिला)/gu, "एडवांस ")
+    .replace(/एडवांस में (?=लिया|लिए|ली|मिले|मिला)/gu, "एडवांस ")
+    .replace(/\bpayment (?=मिला|मिले)/gu, "")
+    .replace(
+      /\bi took (?:a |an )?(₹?\d+(?:\.\d+)?(?: rupees?)?) advance(?=$|[.,!])/g,
+      "i received $1 advance",
+    )
+    .replace(
+      /\btotal earnings (₹?\d+(?:\.\d+)?(?: रुपये)?) (?:थी|थे|है)(?=$|[।.,!])/gu,
+      "कुल कमाई $1",
+    )
     .replace(
       /\badvance\b(?= (?:liya\b|lia\b|liye\b|लिया|लिए|ली|मिले|मिला))/gu,
       "एडवांस",
