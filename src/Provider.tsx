@@ -66,7 +66,7 @@ export default function Provider({
     if (!recording) return;
     const start = Date.now();
     const timer = setInterval(
-      () => tick(Math.min(28, Math.floor((Date.now() - start) / 1000))),
+      () => tick(Math.floor((Date.now() - start) / 1000)),
       500,
     );
     return () => clearInterval(timer);
@@ -250,28 +250,33 @@ export default function Provider({
         "audio/ogg;codecs=opus",
       ].find((m) => MediaRecorder.isTypeSupported(m));
       if (!mimeType) throw Error();
-      const m = new MediaRecorder(stream, { mimeType });
+      const m = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 48000 });
       mic.current = m;
       const chunks: Blob[] = [];
       let failed = false;
-      m.ondataavailable = (e) => chunks.push(e.data);
+      let bytes = 0;
+      m.ondataavailable = (e) => {
+        chunks.push(e.data);
+        bytes += e.data.size;
+        // Reserve space for the last chunk without cutting off at a fixed time.
+        if (bytes >= 1_450_000 && m.state === "recording") {
+          say(t("Recording stopped near the upload size limit.", "फ़ाइल की सीमा के पास रिकॉर्डिंग रोक दी गई।"));
+          m.stop();
+        }
+      };
       m.onerror = () => {
         failed = true;
         say(t("Recording failed. ", "रिकॉर्डिंग विफल। ") + manual);
       };
       m.onstop = () => {
-        clearTimeout(timer);
         m.stream.getTracks().forEach((x) => x.stop());
         rec(false);
         if (alive.current && !failed)
           setClip(new Blob(chunks, { type: mimeType.split(";")[0] }));
       };
-      m.start();
+      m.start(500);
       tick(0);
       rec(true);
-      const timer = setTimeout(() => {
-        if (m.state === "recording") m.stop();
-      }, 28000);
     } catch {
       stream?.getTracks().forEach((x) => x.stop());
       say(t("Microphone unavailable. ", "माइक उपलब्ध नहीं है। ") + manual);
@@ -308,7 +313,7 @@ export default function Provider({
               ? t("Speak to add work", "बोलकर काम जोड़ें")
               : t("Speak to fill in details", "बोलकर जानकारी भरें");
   const info = intake
-    ? t("Ready · Up to 28 seconds", "तैयार · 28 सेकंड तक")
+    ? t("Ready · 1.5 MB per recording", "तैयार · प्रति रिकॉर्डिंग 1.5 MB")
     : summary
       ? t(
           "Sends only calculation totals and counts to Sarvam.",
@@ -320,8 +325,8 @@ export default function Provider({
             "4 MB तक की JPG, PNG या एक पन्ने की PDF Sarvam को भेजें।",
           )
         : t(
-            "Send up to 28 seconds to Sarvam. Include the day, month and year.",
-            "28 सेकंड तक की आवाज़ Sarvam को भेजें। पूरा दिन, महीना और साल बोलें।",
+            "Send your recording to Sarvam (1.5 MB max). Include the day, month and year.",
+            "1.5 MB तक की रिकॉर्डिंग Sarvam को भेजें। पूरा दिन, महीना और साल बोलें।",
           );
   return (
     <div
@@ -361,7 +366,7 @@ export default function Provider({
           {recording
             ? t("Recording · ", "रिकॉर्डिंग जारी है · ") +
               elapsed +
-              t(" of 28 seconds", " / 28 सेकंड")
+              t(" seconds", " सेकंड")
             : busy && intake
               ? t(
                   "Please wait. You’ll review the details before confirming.",
