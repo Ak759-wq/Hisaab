@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import api from "./api/[action].mjs";
-const transcript = "Aaj maine ₹2000 kamaye aur ₹1000 advance liya.";
+let transcript = "Aaj maine ₹2000 kamaye aur ₹1000 advance liya.";
 process.env.SARVAM_API_KEY = "offline-fixture";
 const calls = [];
 globalThis.fetch = async (url) => {
@@ -10,7 +10,17 @@ globalThis.fetch = async (url) => {
   calls.push(path);
   if (path === "/speech-to-text") return Response.json({ transcript });
   if (path === "/v2/chat/completions")
-    return Response.json({ choices: [{ message: { content: "{}" } }] });
+    return Response.json({
+      choices: [
+        {
+          message: {
+            content: transcript.startsWith("I earned")
+              ? JSON.stringify({ received: "2000" })
+              : "{}",
+          },
+        },
+      ],
+    });
   throw Error("Unexpected outbound request");
 };
 const b = await chromium.launch({
@@ -74,6 +84,34 @@ try {
   console.log(
     "Confirmed: ₹2,000 earnings, ₹1,000 advance, ₹1,000 balance, date " + today,
   );
+
+  transcript = "I earned 2000 today.";
+  for (const paid of [false, true]) {
+    await p.reload();
+    await p.locator("header .pill").first().click();
+    await p.locator(".speak .provider button").click();
+    await p.locator(".is-recording").waitFor();
+    await p.waitForTimeout(950);
+    await p.locator(".is-recording").click();
+    await p.locator(".intake.review").waitFor();
+    assert.equal(await field("gross").inputValue(), "2000");
+    assert.equal(await field("received").inputValue(), "");
+    await p.locator(".today-choice button").first().click();
+    await field("received").fill("2000");
+    await p.locator(".submit-entry").click();
+    assert.equal(await p.locator(".answer").count(), 0);
+    await p
+      .locator(paid ? ".confirm-full-payment" : ".nothing-received")
+      .click();
+    await p.locator(".submit-entry").click();
+    await p.locator(".answer").waitFor();
+    assert.equal(
+      await p.locator(".answer h2").innerText(),
+      paid ? "₹0" : "₹2,000",
+    );
+    if (paid) await p.locator(".review-paid").click();
+    console.log("Verified earnings-only draft, explicit full payment:", paid);
+  }
 } finally {
   await b.close();
 }

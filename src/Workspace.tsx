@@ -716,6 +716,14 @@ export default function Workspace({
                 <button onClick={() => show("setup")}>{rates}</button>
               </aside>
             )}
+            {ready && v.earned > 0 && v.balance === 0 && (
+              <button className="review-paid" onClick={() => go(1)}>
+                {t(
+                  "Review payments counted toward this balance",
+                  "इस हिसाब में शामिल भुगतान जाँचें",
+                )}
+              </button>
+            )}
             {!hasPaid && !v.excluded.length && (
               <aside>
                 <p>

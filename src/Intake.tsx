@@ -101,6 +101,13 @@ export default function Intake({
       ? amounts.reduce<number>((a, b) => a + (b || 0), 0)
       : null
     : paise(data.received);
+  const [confirmedPayment, confirmPayment] = useState<number | null>(null);
+  const checkFull =
+    !receipts.length &&
+    paidPreview !== null &&
+    paidPreview > 0 &&
+    paidPreview === (gross ?? computed) &&
+    confirmedPayment !== paidPreview;
   const duplicates =
     new Set(rows.filter((r) => r.date).map((r) => r.date)).size !==
     rows.filter((r) => r.date).length;
@@ -149,8 +156,8 @@ export default function Intake({
       );
     if (!data.received && !receipts.length)
       questions.received = t(
-        "How much did you receive, including advances?",
-        "एडवांस सहित कितने रुपये मिले?",
+        "Have you been paid anything yet?",
+        "क्या आपको अभी तक कोई पैसा मिला है?",
       );
   }
   function focusField(name: string) {
@@ -165,6 +172,7 @@ export default function Intake({
     move(s);
   }
   function receive(d: Draft) {
+    confirmPayment(null);
     showTotals(!!d.rows?.length && !!(d.fullDays || d.halfDays));
     recover(d.recovery || "");
     markUnclear(!!d.ambiguousPayment);
@@ -308,6 +316,10 @@ export default function Intake({
       go("review");
       return;
     }
+    if (checkFull) {
+      document.getElementById("check-full-payment")?.focus();
+      return;
+    }
     const paid = paise(data.received);
     finish({
       ...empty(),
@@ -325,6 +337,7 @@ export default function Intake({
     });
   }
   function change(k: keyof typeof data, value: string) {
+    confirmPayment(null);
     set({ ...data, [k]: value });
     warn("");
   }
@@ -477,7 +490,12 @@ export default function Intake({
                 </aside>
               )}
               {gross !== null && !duplicates && (
-                <PayChart earned={gross} paid={paidPreview} t={t} draft />
+                <PayChart
+                  earned={gross}
+                  paid={checkFull ? null : paidPreview}
+                  t={t}
+                  draft
+                />
               )}
               {todayDraft && rows.length === 1 && rows[0].date && (
                 <div className="today-choice">
@@ -847,10 +865,41 @@ export default function Intake({
                     )}
                     <p>
                       {t(
-                        "Enter 0 only if you received nothing.",
-                        "कुछ नहीं मिला हो तभी 0 लिखें।",
+                        "Only include money already paid to you. Leave blank if unsure.",
+                        "केवल मिले हुए पैसे लिखें। पक्का न पता हो तो खाली छोड़ें।",
                       )}
                     </p>
+                    {checkFull && (
+                      <aside id="check-full-payment" tabIndex={-1} role="alert">
+                        <p>
+                          {t(
+                            "This payment equals your entire earnings. Have you received the full amount?",
+                            "यह राशि आपकी पूरी कमाई के बराबर है। क्या आपको सारे पैसे मिल गए हैं?",
+                          )}
+                        </p>
+                        <button
+                          type="button"
+                          className="confirm-full-payment"
+                          onClick={() => confirmPayment(paidPreview)}
+                        >
+                          {t("Yes, I received ₹", "हाँ, मुझे ₹")}
+                          {(paidPreview / 100).toLocaleString("en-IN")}
+                          {hi ? " मिले" : ""}
+                        </button>
+                      </aside>
+                    )}
+                    {(!data.received || checkFull) && (
+                      <button
+                        type="button"
+                        className="nothing-received"
+                        onClick={() => change("received", "0")}
+                      >
+                        {t(
+                          "I haven’t received any money",
+                          "मुझे अभी तक कुछ नहीं मिला",
+                        )}
+                      </button>
+                    )}
                   </>
                 )}
               </section>
@@ -870,7 +919,7 @@ export default function Intake({
               {gross === null && preview && !duplicates && count > 0 && (
                 <PayChart
                   earned={gross ?? computed}
-                  paid={paidPreview}
+                  paid={checkFull ? null : paidPreview}
                   t={t}
                   draft
                 />

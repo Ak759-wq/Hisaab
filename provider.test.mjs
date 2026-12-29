@@ -924,6 +924,10 @@ test("Separate advance and payment in Hindi with English terms", () => {
   assert.equal(d.received, null);
 });
 for (const [text, today, received] of [
+  ["I earned 2000", false, null],
+  ["I earned ₹2,000 today.", true, null],
+  ["Aaj maine ₹2000 kamaye.", true, null],
+  ["आज मैंने ₹2000 कमाए।", true, null],
   ["Aaj maine ₹2000 kamaye aur ₹1000 advance liya.", true, "1000"],
   ["Maine aaj 2000 kamaye aur 1000 advance liya.", true, "1000"],
   ["आज मैंने ₹2,000 कमाए और ₹1,000 एडवांस लिया।", true, "1000"],
