@@ -955,3 +955,30 @@ for (const [text, today, received] of [
       );
     }
   });
+
+for (const transcript of [
+  "Maine 5 din kaam kiya, meri roz ki mazdoori ₹700 hai aur mujhe ₹2000 advance mile hain.",
+  "Maine paanch din kaam kiya meri roj ki majduri saat sau rupaye hai aur mujhe do hazaar rupaye advance mile hain.",
+  "मैंने पाँच दिन काम किया, मेरी रोज़ की मज़दूरी सात सौ रुपये है और मुझे दो हजार रुपये एडवांस मिले हैं।",
+])
+  test("Recover multi-day wages from transcript: " + transcript, () => {
+    for (const model of [
+      {},
+      { fullDays: 5 },
+      { received: "2000", full: "700" },
+    ]) {
+      const d = speechDraft(model, transcript, "intake");
+      assert.deepEqual(
+        [d.fullDays, d.full, d.received, d.rows],
+        [5, "700", "2000", []],
+      );
+    }
+  });
+test("An unpaid advance isn't a receipt", () => {
+  const d = speechDraft(
+    {},
+    "Maine 3 din kaam kiya, meri roz ki mazdoori ₹500 hai aur mujhe ₹1000 advance nahi mile hain.",
+    "intake",
+  );
+  assert.deepEqual([d.fullDays, d.full, d.received], [3, "500", null]);
+});

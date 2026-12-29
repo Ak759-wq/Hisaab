@@ -33,7 +33,7 @@ const romanUnits = new Map([
 ]);
 function romanHindi(text) {
   if (
-    !/\b(?:aur|aaj|kamaye|kamaya|liya|din|diha+[rd]i|mujhe|mujhko|rupaye|rupay|rupye|sau|ha[zj]aa?r|nhi|nahin|nahi|mile|mila)\b/.test(
+    !/\b(?:aur|aaj|ma[zj]d(?:oo?|u)ri|kamaye|kamaya|liya|din|diha+[rd]i|mujhe|mujhko|rupaye|rupay|rupye|sau|ha[zj]aa?r|nhi|nahin|nahi|mile|mila)\b/.test(
       text,
     )
   )
@@ -48,7 +48,10 @@ function romanHindi(text) {
       .replace(/(\d) sau (?:pachas|pachaas)\b/g, "$1 सौ पचास")
       .replace(/(\d) sau\b/g, "$1 सौ")
       .replace(/(\d) ha[zj]aa?r\b/g, "$1 हजार")
-      .replace(/\b(?:roz|roj)\b/g, "रोज")
+      .replace(/\b(?:roz|roj)(?:ana)?\b/g, "रोज")
+      .replace(/\bma[zj]d(?:oo?|u)ri\b/g, "मजदूरी")
+      .replace(/\bhain\b/g, "हैं")
+      .replace(/(mile|मिले) the\b/g, "$1 थे")
       .replace(/\bsaa?dhe\b/g, "साढ़े")
       .replace(/\bdhai din\b/g, "ढाई दिन")
       .replace(/\baur\b/g, "और")
@@ -156,6 +159,7 @@ export function intakeFields(text, data, grounded) {
     )
     .replace(/(एडवांस|अग्रिम) (?:liya|lia|liye)\b/gu, "$1 लिया")
     .replace(/(कमाए|कमाये|कमाया|\bkamaye) (?=मैंने ₹?\d)/gu, "$1। ")
+    .replace(/रोज़?(?:ाना)? (?:की |ki )?(?=मज़?दूरी|दिहाड़ी)/gu, "")
     .replace(/डेली (?:रेट|वेज)/gu, "दैनिक दर")
     .replace(/(?:मेरी |मेरा )?दैनिक (?=₹?\d+(?: रुपये)? (?:थी|है))/gu, "दैनिक दर ")
     .replace(

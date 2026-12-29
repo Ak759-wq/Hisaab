@@ -96,6 +96,10 @@ export default function Intake({
   const computed = priced
     ? fullCount * (paise(fullRate) || 0) + halfCount * (paise(halfRate) || 0)
     : null;
+  // Keep the calculated amount out of the draft so editing rates or days recalculates it.
+  const [editingTotal, setEditingTotal] = useState(false);
+  const autoTotal =
+    !data.gross && count > 0 && computed !== null ? String(computed / 100) : "";
   const paidPreview = receipts.length
     ? amounts.every((a) => a !== null)
       ? amounts.reduce<number>((a, b) => a + (b || 0), 0)
@@ -353,12 +357,28 @@ export default function Intake({
             className={questions[k] ? "missing-voice" : undefined}
             aria-describedby={questions[k] ? "ask-" + k : undefined}
             name={k}
-            value={k === "full" ? fullRate : k === "half" ? halfRate : data[k]}
+            value={
+              k === "full"
+                ? fullRate
+                : k === "half"
+                  ? halfRate
+                  : k === "gross" && !editingTotal && !duplicates && autoTotal
+                    ? autoTotal
+                    : data[k]
+            }
+            onFocus={k === "gross" ? () => setEditingTotal(true) : undefined}
+            onBlur={k === "gross" ? () => setEditingTotal(false) : undefined}
             maxLength={k === "site" ? 100 : k.endsWith("Days") ? 4 : 11}
             inputMode={
               k === "site" ? "text" : k.endsWith("Days") ? "numeric" : "decimal"
             }
-            placeholder={k === "received" ? "0" : t("Unknown", "अज्ञात")}
+            placeholder={
+              k === "received"
+                ? "0"
+                : k === "gross" && !duplicates && autoTotal
+                  ? autoTotal
+                  : t("Unknown", "अज्ञात")
+            }
             onChange={(e) => {
               const value =
                 k === "site" ? e.target.value : normalizeDigits(e.target.value);
@@ -705,6 +725,14 @@ export default function Intake({
                     "Total earned before advances (₹, optional)",
                     "एडवांस से पहले कुल कमाई (₹, वैकल्पिक)",
                   ),
+                )}
+                {autoTotal && !duplicates && (
+                  <p className="mic-hint">
+                    {t(
+                      "Calculated from your days and rates. Change the days or rates to update it.",
+                      "दिन और दर से कुल निकाला है। आप खुद भी कुल भर सकते हैं।",
+                    )}
+                  </p>
                 )}
                 {single && average && !data[single] && (
                   <p className="mic-hint">

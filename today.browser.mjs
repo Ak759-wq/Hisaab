@@ -132,6 +132,35 @@ try {
     if (paid) await p.locator(".review-paid").click();
     console.log("Verified earnings-only draft, explicit full payment:", paid);
   }
+
+  transcript =
+    "Maine 5 din kaam kiya, meri roz ki mazdoori ₹700 hai aur mujhe ₹2000 advance mile hain.";
+  await p.reload();
+  await p.locator("header .pill").first().click();
+  await p.locator(".speak .provider button").click();
+  await p.locator(".is-recording").waitFor();
+  await p.waitForTimeout(950);
+  await p.locator(".is-recording").click();
+  await p.locator(".intake.review").waitFor();
+  for (const [name, value] of Object.entries({
+    fullDays: "5",
+    full: "700",
+    gross: "3500",
+    received: "2000",
+  })) {
+    assert.equal(await field(name).inputValue(), value, name);
+    assert.ok(await field(name).isEditable());
+  }
+  assert.equal(await p.locator(".voice-check").count(), 0);
+  await field("full").fill("800");
+  assert.equal(await field("gross").inputValue(), "4000");
+  await field("full").fill("700");
+  await p.locator(".submit-entry").click();
+  await p.locator(".dates button").last().click();
+  await p.locator(".submit-entry").click();
+  await p.locator(".answer").waitFor();
+  assert.equal(await p.locator(".answer h2").innerText(), "₹1,500");
+  console.log("Multi-day transcript confirmed 5 × ₹700 − ₹2,000 = ₹1,500");
 } finally {
   await b.close();
 }
