@@ -685,3 +685,81 @@ for (const [code, response] of [
       [code, 5, "700", null, "2000"],
     );
   });
+
+// Fictional Hindi transcripts observed in the production recheck. The model
+// candidates here are deliberately simulated, including misleading values.
+for (const [name, transcript, candidate, expected] of [
+  [
+    "advance misheard as more",
+    "मैंने 5 दिन काम किया। मेरी दैनिक 700 रुपये थी। मुझे 2000 रुपये अधिक मिले।",
+    { fullDays: 5, received: "2000" },
+    { fullDays: 5, full: "700", received: null, paymentQuestion: "2000" },
+  ],
+  [
+    "two receipts stay separate",
+    "मैंने 5 दिन काम किया। मेरी दिहाड़ी 700 रुपये थी। मुझे 1000 रुपये और 500 रुपये मिले।",
+    { fullDays: 5, full: "700", received: "1500" },
+    { fullDays: 5, full: "700", received: null, receipts: ["1000", "500"] },
+  ],
+  [
+    "missing full-day count cannot be supplied by the model",
+    "मैंने पूरे दिन और एक आधा दिन काम किया। दिहाड़ी 700 रुपये थी। आधे दिन के 350 रुपये। मुझे 2000 रुपये एडमांस मिले।",
+    { fullDays: 5, halfDays: 1 },
+    { fullDays: null, halfDays: 1, full: "700", half: "350", received: "2000" },
+  ],
+]) {
+  test("Hindi API replay: " + name, async (t) => {
+    const { calls, fixtures } = offline(t);
+    fixtures["/speech-to-text"] = { transcript };
+    fixtures["/v2/chat/completions"] = {
+      choices: [
+        {
+          finish_reason: "stop",
+          message: { content: JSON.stringify(candidate) },
+        },
+      ],
+    };
+    const form = audio();
+    form.set("language", "hi-IN");
+    form.set("context", "intake");
+    const r = await request("voice", form);
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get("X-Provider-Requests"), "2");
+    assert.deepEqual(
+      calls.map((c) => c.path),
+      ["/speech-to-text", "/v2/chat/completions"],
+    );
+    assert.equal(calls[0].options.body.get("language_code"), "hi-IN");
+    const payload = JSON.parse(calls[1].options.body);
+    assert.equal(payload.messages.at(-1).content, transcript);
+    assert.equal(payload.reasoning_effort, null);
+    assert.equal(payload.temperature, 0);
+    const draft = await r.json();
+    assert.equal(draft.transcript, transcript);
+    assert.deepEqual(draft.rows, []);
+    for (const [field, value] of Object.entries(expected))
+      assert.deepEqual(draft[field], value, field);
+  });
+}
+for (const [name, fixture] of [
+  ["empty transcript", { transcript: " " }],
+  [
+    "upstream gateway failure",
+    new Response("upstream details", { status: 502 }),
+  ],
+]) {
+  test("Saaras stops before extraction on " + name, async (t) => {
+    const { calls, fixtures } = offline(t);
+    fixtures["/speech-to-text"] = fixture;
+    const form = audio();
+    form.set("context", "intake");
+    const response = await request("voice", form);
+    assert.equal(response.status, 502);
+    assert.equal(response.headers.get("X-Provider-Requests"), "1");
+    assert.deepEqual(
+      calls.map((c) => c.path),
+      ["/speech-to-text"],
+    );
+    assert.deepEqual(await response.json(), { error: "processing_failed" });
+  });
+}

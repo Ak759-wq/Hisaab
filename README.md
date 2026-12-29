@@ -66,6 +66,18 @@ These examples used fictional data. Open the files below to review the results w
 
 The three checks used six provider requests in total. Voice used two, Document AI used three including one status check, and speech synthesis used one. Exact credit usage was unavailable. Transcription accuracy can vary with the speaker, audio quality and phrasing.
 
+### Voice API recheck after HTTP 502
+
+The previously failing 5.71-second clip and two other synthetic Hindi recordings each returned HTTP 200 on [the updated build](https://github.com/Ak759-wq/Hisaab/commit/27c26ed4ab7f40cad7fb5677b5e10ea23cf731f1). Each upload made one Saaras request and one Sarvam 105B request. The times below measure the complete upload and response. They include network and application time.
+
+| Fictional input | Time | Review in a 390 px browser | Balance after confirmation |
+| --- | ---: | --- | ---: |
+| Five days and a ₹2,000 advance | 3.99 s | The transcript said “अधिक” (more). The reviewer confirmed ₹2,000 as the total received. | ₹1,500 |
+| Five days and two receipts | 3.16 s | The reviewer verified that ₹1,000 and ₹500 were separate payments. | ₹2,000 |
+| Five full days and one half-day | 4.52 s | The transcript omitted the full-day count. The reviewer supplied five. | ₹1,850 |
+
+The browser tests replayed the returned drafts without calling Sarvam again. Only the two-receipt example had every required value before review. These three observations measure the combined workflow and cannot isolate either model’s accuracy. The original failure did not identify a cause. The [offline API tests](provider.test.mjs) use the same transcripts with simulated model candidates and check that unusable audio responses stop before extraction.
+
 ### Keeping the estimate accurate
 
 - **Workdays.** Check completed work separately from planned shifts and leave. Correct any missing or misheard counts before confirming.
